@@ -5,6 +5,6 @@
 menu_item :main   :大園天氣(瀏覽) :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html
 menu_item :reader :大園天氣(瀏覽) :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html
 
-# 2. 一鍵更新「鎖定／休眠畫面」圖片（下載到 .kobo/screensaver/weather.png）
-menu_item :main   :更新鎖定圖(大園) :cmd_spawn :quiet :/bin/sh /mnt/onboard/.adds/weather/update_screensaver.sh
-menu_item :reader :更新鎖定圖(大園) :cmd_spawn :quiet :/bin/sh /mnt/onboard/.adds/weather/update_screensaver.sh
+# 2. 一鍵更新「鎖定／休眠畫面」圖片（顯示執行結果，並寫入 .adds/weather/update.log）
+menu_item :main   :更新鎖定圖(大園) :cmd_output :5000 :/bin/sh /mnt/onboard/.adds/weather/update_screensaver.sh
+menu_item :reader :更新鎖定圖(大園) :cmd_output :5000 :/bin/sh /mnt/onboard/.adds/weather/update_screensaver.sh
