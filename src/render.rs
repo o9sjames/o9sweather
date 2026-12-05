@@ -1,5 +1,9 @@
+//! Kobo Clara Colour 專用 1072x1448 彩色電子紙天氣看板繪圖模組。
+//! 使用純 Rust 的 `image`、`imageproc` 與 `ab_glyph` 直接渲染高對比字體、
+//! Garmin 風格日出／日沒弧線插圖、旋轉風向箭頭與未來七天溫度長條圖。
+
 use ab_glyph::{FontVec, PxScale};
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate, Weekday};
 use image::{Rgb, RgbImage};
 use imageproc::drawing::{
     draw_filled_circle_mut, draw_filled_rect_mut, draw_hollow_circle_mut, draw_hollow_rect_mut,
@@ -11,44 +15,63 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const WIDTH: u32 = 1072;
-const HEIGHT: u32 = 1448;
+/// Kobo Clara Colour 原生直向螢幕寬度（像素）。
+const CANVAS_WIDTH: u32 = 1072;
+/// Kobo Clara Colour 原生直向螢幕高度（像素）。
+const CANVAS_HEIGHT: u32 = 1448;
 
-const WHITE: Rgb<u8> = Rgb([255, 255, 255]);
-const BLACK: Rgb<u8> = Rgb([0, 0, 0]);
-const DARK_GRAY: Rgb<u8> = Rgb([45, 55, 72]);
-const LIGHT_GRAY: Rgb<u8> = Rgb([210, 210, 210]);
-const BLUE: Rgb<u8> = Rgb([0, 68, 204]);
-const RED: Rgb<u8> = Rgb([204, 34, 0]);
-const ORANGE: Rgb<u8> = Rgb([234, 88, 12]);
-const GREEN: Rgb<u8> = Rgb([22, 128, 61]);
+/// 電子紙純白背景色。
+const COLOR_WHITE: Rgb<u8> = Rgb([255, 255, 255]);
+/// 電子紙純黑主文字與邊框色。
+const COLOR_BLACK: Rgb<u8> = Rgb([0, 0, 0]);
+/// 次要說明文字使用的深灰高對比色。
+const COLOR_DARK_GRAY: Rgb<u8> = Rgb([45, 55, 72]);
+/// 分隔線與溫度條底槽使用的淺灰色。
+const COLOR_LIGHT_GRAY: Rgb<u8> = Rgb([210, 210, 210]);
+/// 降雨機率、風向與低溫使用的深藍色。
+const COLOR_BLUE: Rgb<u8> = Rgb([0, 68, 204]);
+/// 高溫與日沒時間使用的深紅色。
+const COLOR_RED: Rgb<u8> = Rgb([204, 34, 0]);
+/// 晴朗與日出時間使用的橘色。
+const COLOR_ORANGE: Rgb<u8> = Rgb([234, 88, 12]);
+/// 每日預報風向箭頭使用的深綠色。
+const COLOR_GREEN: Rgb<u8> = Rgb([22, 128, 61]);
 
-fn find_cjk_font_recursive(dir: &Path) -> Option<PathBuf> {
-    let entries = fs::read_dir(dir).ok()?;
-    let mut fallback: Option<PathBuf> = None;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if let Some(found) = find_cjk_font_recursive(&path) {
-                return Some(found);
+/// 遞迴搜尋系統字型目錄，優先回傳 NotoSansCJK 粗體字型路徑以提升電子紙辨識度。
+fn find_cjk_font_recursive(search_dir: &Path) -> Option<PathBuf> {
+    let dir_entries = fs::read_dir(search_dir).ok()?;
+    let mut regular_fallback: Option<PathBuf> = None;
+
+    // 走訪子目錄與字型檔，優先挑選 Bold 字重，找不到則保留 Regular 備援。
+    for entry in dir_entries.flatten() {
+        let entry_path = entry.path();
+        if entry_path.is_dir() {
+            if let Some(found_in_subdir) = find_cjk_font_recursive(&entry_path) {
+                return Some(found_in_subdir);
             }
-        } else if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
-            let lower = name.to_lowercase();
-            if (lower.ends_with(".ttc") || lower.ends_with(".ttf") || lower.ends_with(".otf"))
-                && (lower.contains("notosanscjk") || lower.contains("zenhei"))
-            {
-                if lower.contains("bold") {
-                    return Some(path);
+        } else if let Some(file_name) = entry_path.file_name().and_then(|name| name.to_str()) {
+            let lowercase_name = file_name.to_lowercase();
+            let is_font_file = lowercase_name.ends_with(".ttc")
+                || lowercase_name.ends_with(".ttf")
+                || lowercase_name.ends_with(".otf");
+            let is_cjk_font =
+                lowercase_name.contains("notosanscjk") || lowercase_name.contains("zenhei");
+
+            if is_font_file && is_cjk_font {
+                if lowercase_name.contains("bold") {
+                    return Some(entry_path);
                 }
-                fallback = Some(path);
+                regular_fallback = Some(entry_path);
             }
         }
     }
-    fallback
+    regular_fallback
 }
 
-fn load_font() -> Result<FontVec, String> {
-    let candidates = [
+/// 從常見系統路徑載入繁體中文無襯線粗體字型（Ubuntu CI 與 Windows 皆可適用）。
+fn load_cjk_font() -> Result<FontVec, String> {
+    // 依序檢查 Linux GitHub Runner 與 Windows 本機的常見中文字型路徑。
+    let candidate_font_paths = [
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
         "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -57,447 +80,592 @@ fn load_font() -> Result<FontVec, String> {
         "C:\\Windows\\Fonts\\msjhbd.ttc",
         "C:\\Windows\\Fonts\\msjh.ttc",
     ];
-    for p in candidates {
-        let path = Path::new(p);
-        if path.exists() {
-            let data = fs::read(path).map_err(|e| format!("read font error: {e}"))?;
-            return FontVec::try_from_vec(data).map_err(|e| format!("parse font error: {e}"));
+
+    for font_path_str in candidate_font_paths {
+        let font_path = Path::new(font_path_str);
+        if font_path.exists() {
+            let font_bytes =
+                fs::read(font_path).map_err(|err| format!("讀取字型檔失敗: {err}"))?;
+            return FontVec::try_from_vec(font_bytes)
+                .map_err(|err| format!("解析字型檔失敗: {err}"));
         }
     }
-    if let Some(found) = find_cjk_font_recursive(Path::new("/usr/share/fonts")) {
-        let data = fs::read(&found).map_err(|e| format!("read font error: {e}"))?;
-        return FontVec::try_from_vec(data).map_err(|e| format!("parse font error: {e}"));
+
+    // 若預設路徑皆不存在，遞迴搜尋 /usr/share/fonts 作為備援。
+    if let Some(discovered_path) = find_cjk_font_recursive(Path::new("/usr/share/fonts")) {
+        let font_bytes =
+            fs::read(&discovered_path).map_err(|err| format!("讀取字型檔失敗: {err}"))?;
+        return FontVec::try_from_vec(font_bytes).map_err(|err| format!("解析字型檔失敗: {err}"));
     }
-    Err("No CJK font found on system".to_string())
+
+    Err("找不到可用的系統 CJK 中文字型".to_string())
 }
 
-fn weather_code_to_short(code: i64) -> (&'static str, Rgb<u8>) {
-    match code {
-        0 => ("晴朗", ORANGE),
-        1 | 2 => ("多雲", DARK_GRAY),
-        3 => ("陰天", DARK_GRAY),
-        45 | 48 => ("有霧", DARK_GRAY),
-        51..=57 => ("小雨", BLUE),
-        61..=67 => ("有雨", BLUE),
-        80..=82 => ("陣雨", BLUE),
-        95..=99 => ("雷雨", RED),
-        _ => ("多雲", DARK_GRAY),
+/// 將 WMO 天氣代碼對應為簡短雙字中文天氣狀態與高對比電子紙代表色。
+fn weather_code_to_short(weather_code: i64) -> (&'static str, Rgb<u8>) {
+    // 維持兩個中文字寬度，確保在 200% 放大字體下表格依然整齊對齊。
+    match weather_code {
+        0 => ("晴朗", COLOR_ORANGE),
+        1 | 2 => ("多雲", COLOR_DARK_GRAY),
+        3 => ("陰天", COLOR_DARK_GRAY),
+        45 | 48 => ("有霧", COLOR_DARK_GRAY),
+        51..=57 => ("小雨", COLOR_BLUE),
+        61..=67 => ("有雨", COLOR_BLUE),
+        80..=82 => ("陣雨", COLOR_BLUE),
+        95..=99 => ("雷雨", COLOR_RED),
+        _ => ("多雲", COLOR_DARK_GRAY),
     }
 }
 
-fn deg_to_short_compass(deg: f64) -> &'static str {
-    let dirs = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
-    let idx = (((deg % 360.0) + 360.0) % 360.0 / 45.0).round() as usize % 8;
-    dirs[idx]
+/// 將氣象學風向角度（0°～360°）轉換為簡短的八方位中文名稱。
+fn degrees_to_short_compass(direction_deg: f64) -> &'static str {
+    // 以 45 度為區間四捨五入對應八個主要方位。
+    let compass_labels = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
+    let normalized_deg = ((direction_deg % 360.0) + 360.0) % 360.0;
+    let sector_index = (normalized_deg / 45.0).round() as usize % 8;
+    compass_labels[sector_index]
 }
 
-fn draw_wind_arrow(img: &mut RgbImage, cx: i32, cy: i32, deg: f64, radius: f64, color: Rgb<u8>) {
-    let rad = (deg + 180.0).to_radians();
-    let rot = |dx: f64, dy: f64| -> Point<i32> {
-        let rx = dx * rad.cos() - dy * rad.sin();
-        let ry = dx * rad.sin() + dy * rad.cos();
-        Point::new((cx as f64 + rx).round() as i32, (cy as f64 + ry).round() as i32)
-    };
-    let pts = [
-        rot(0.0, -radius),
-        rot(radius * 0.65, radius * 0.8),
-        rot(0.0, radius * 0.35),
-        rot(-radius * 0.65, radius * 0.8),
-    ];
-    draw_polygon_mut(img, &pts, color);
-}
-
-fn draw_garmin_sun_widget(
-    img: &mut RgbImage,
-    cx: i32,
-    arc_y: i32,
-    font: &FontVec,
-    sunrise: &str,
-    sunset: &str,
+/// 在指定中心座標繪製依風向旋轉的實心風向箭頭。
+fn draw_wind_arrow(
+    canvas: &mut RgbImage,
+    center_x: i32,
+    center_y: i32,
+    direction_deg: f64,
+    arrow_radius: f64,
+    arrow_color: Rgb<u8>,
 ) {
-    // 1. Wide shallow curved horizon arc
-    let half_w = 148i32;
-    let mut prev: Option<(f32, f32)> = None;
-    for dx in (-half_w..=half_w).step_by(4) {
-        let norm = (dx as f32) / (half_w as f32);
-        let y = (arc_y as f32) + 26.0 * norm * norm;
-        let x = (cx + dx) as f32;
-        if let Some((px, py)) = prev {
-            for t in [-2.0_f32, -1.0, 0.0, 1.0, 2.0] {
-                draw_line_segment_mut(img, (px, py + t), (x, y + t), BLACK);
+    // 氣象學風向代表風「吹來的方向」，因此箭頭需加轉 180° 指向風「吹往的方向」。
+    let rotation_rad = (direction_deg + 180.0).to_radians();
+    let rotate_point = |offset_x: f64, offset_y: f64| -> Point<i32> {
+        let rotated_x = offset_x * rotation_rad.cos() - offset_y * rotation_rad.sin();
+        let rotated_y = offset_x * rotation_rad.sin() + offset_y * rotation_rad.cos();
+        Point::new(
+            (center_x as f64 + rotated_x).round() as i32,
+            (center_y as f64 + rotated_y).round() as i32,
+        )
+    };
+
+    // 定義箭頭尖端、左右翼與尾端內凹四個頂點並填滿繪製。
+    let arrow_polygon = [
+        rotate_point(0.0, -arrow_radius),
+        rotate_point(arrow_radius * 0.65, arrow_radius * 0.8),
+        rotate_point(0.0, arrow_radius * 0.35),
+        rotate_point(-arrow_radius * 0.65, arrow_radius * 0.8),
+    ];
+    draw_polygon_mut(canvas, &arrow_polygon, arrow_color);
+}
+
+/// 繪製仿 Garmin Instinct 手錶風格的日出／日沒弧形地平線、太陽雲朵與時間膠囊條。
+fn draw_garmin_sun_widget(
+    canvas: &mut RgbImage,
+    center_x: i32,
+    arc_top_y: i32,
+    font: &FontVec,
+    sunrise_text: &str,
+    sunset_text: &str,
+) {
+    // 1. 繪製寬且平緩的拋物線弧形地平線，重複偏移上下像素以加粗線條。
+    let arc_half_width = 148i32;
+    let mut previous_point: Option<(f32, f32)> = None;
+    for delta_x in (-arc_half_width..=arc_half_width).step_by(4) {
+        let normalized_x = (delta_x as f32) / (arc_half_width as f32);
+        let point_y = (arc_top_y as f32) + 26.0 * normalized_x * normalized_x;
+        let point_x = (center_x + delta_x) as f32;
+        if let Some((prev_x, prev_y)) = previous_point {
+            for stroke_offset in [-2.0_f32, -1.0, 0.0, 1.0, 2.0] {
+                draw_line_segment_mut(
+                    canvas,
+                    (prev_x, prev_y + stroke_offset),
+                    (point_x, point_y + stroke_offset),
+                    COLOR_BLACK,
+                );
             }
         }
-        prev = Some((x, y));
+        previous_point = Some((point_x, point_y));
     }
 
-    // 2. Sun with rays peeking behind cloud
-    let sun_cx = cx - 32;
-    let sun_cy = arc_y - 48;
-    let sun_color = Rgb([245, 158, 11]);
-    draw_filled_circle_mut(img, (sun_cx, sun_cy), 24, sun_color);
-    let rays = [
+    // 2. 繪製從白雲後方升起的太陽與放射狀光芒。
+    let sun_center_x = center_x - 32;
+    let sun_center_y = arc_top_y - 48;
+    let sun_fill_color = Rgb([245, 158, 11]);
+    draw_filled_circle_mut(canvas, (sun_center_x, sun_center_y), 24, sun_fill_color);
+
+    let sun_ray_segments = [
         (0.0_f32, -32.0_f32, 0.0_f32, -44.0_f32),
         (-24.0, -24.0, -34.0, -34.0),
         (24.0, -24.0, 34.0, -34.0),
         (-32.0, 0.0, -44.0, 0.0),
     ];
-    for (x1, y1, x2, y2) in rays {
-        for off in [-1.5_f32, 0.0, 1.5] {
+    for (start_x, start_y, end_x, end_y) in sun_ray_segments {
+        for stroke_offset in [-1.5_f32, 0.0, 1.5] {
             draw_line_segment_mut(
-                img,
-                (sun_cx as f32 + x1 + off, sun_cy as f32 + y1),
-                (sun_cx as f32 + x2 + off, sun_cy as f32 + y2),
-                ORANGE,
+                canvas,
+                (sun_center_x as f32 + start_x + stroke_offset, sun_center_y as f32 + start_y),
+                (sun_center_x as f32 + end_x + stroke_offset, sun_center_y as f32 + end_y),
+                COLOR_ORANGE,
             );
         }
     }
 
-    // Cloud foreground
-    let cl_y = arc_y - 24;
-    let puffs = [
-        (cx - 18, cl_y - 4, 24),
-        (cx + 12, cl_y - 10, 30),
-        (cx + 42, cl_y + 4, 20),
+    // 3. 以先畫黑底外擴、再填白底內縮的方式繪製前景白雲輪廓。
+    let cloud_base_y = arc_top_y - 24;
+    let cloud_puffs = [
+        (center_x - 18, cloud_base_y - 4, 24),
+        (center_x + 12, cloud_base_y - 10, 30),
+        (center_x + 42, cloud_base_y + 4, 20),
     ];
-    for &(px, py, r) in &puffs {
-        draw_filled_circle_mut(img, (px, py), r + 4, BLACK);
+    for &(puff_x, puff_y, puff_radius) in &cloud_puffs {
+        draw_filled_circle_mut(canvas, (puff_x, puff_y), puff_radius + 4, COLOR_BLACK);
     }
-    draw_filled_rect_mut(img, Rect::at(cx - 42, cl_y - 4).of_size(104, 30), BLACK);
-    for &(px, py, r) in &puffs {
-        draw_filled_circle_mut(img, (px, py), r, WHITE);
-    }
-    draw_filled_rect_mut(img, Rect::at(cx - 38, cl_y).of_size(96, 24), WHITE);
-    draw_hollow_circle_mut(img, (cx - 18, cl_y - 4), 24, BLACK);
-
-    // 3. Large Garmin-style pill bar below arc: 06:25 | 17:05
-    let bar_w = 336u32;
-    let bar_h = 80u32;
-    let bar_x = cx - (bar_w as i32) / 2;
-    let bar_y = arc_y + 44;
-
-    draw_filled_rect_mut(img, Rect::at(bar_x, bar_y).of_size(bar_w, bar_h), BLACK);
     draw_filled_rect_mut(
-        img,
-        Rect::at(bar_x + 4, bar_y + 4).of_size(bar_w - 8, bar_h - 8),
-        WHITE,
+        canvas,
+        Rect::at(center_x - 42, cloud_base_y - 4).of_size(104, 30),
+        COLOR_BLACK,
     );
-    draw_filled_rect_mut(img, Rect::at(cx - 2, bar_y + 10).of_size(4, bar_h - 20), BLACK);
+    for &(puff_x, puff_y, puff_radius) in &cloud_puffs {
+        draw_filled_circle_mut(canvas, (puff_x, puff_y), puff_radius, COLOR_WHITE);
+    }
+    draw_filled_rect_mut(
+        canvas,
+        Rect::at(center_x - 38, cloud_base_y).of_size(96, 24),
+        COLOR_WHITE,
+    );
+    draw_hollow_circle_mut(canvas, (center_x - 18, cloud_base_y - 4), 24, COLOR_BLACK);
 
+    // 4. 在弧線下方繪製置中分隔的日出／日沒黑框膠囊條。
+    let pill_width = 336u32;
+    let pill_height = 80u32;
+    let pill_x = center_x - (pill_width as i32) / 2;
+    let pill_y = arc_top_y + 44;
+
+    draw_filled_rect_mut(
+        canvas,
+        Rect::at(pill_x, pill_y).of_size(pill_width, pill_height),
+        COLOR_BLACK,
+    );
+    draw_filled_rect_mut(
+        canvas,
+        Rect::at(pill_x + 4, pill_y + 4).of_size(pill_width - 8, pill_height - 8),
+        COLOR_WHITE,
+    );
+    draw_filled_rect_mut(
+        canvas,
+        Rect::at(center_x - 2, pill_y + 10).of_size(4, pill_height - 20),
+        COLOR_BLACK,
+    );
+
+    // 填入日出與日沒時間，並在膠囊下方加上中文標示。
     draw_text_mut(
-        img,
-        ORANGE,
-        bar_x + 18,
-        bar_y + 15,
+        canvas,
+        COLOR_ORANGE,
+        pill_x + 18,
+        pill_y + 15,
         PxScale::from(50.0),
         font,
-        sunrise,
+        sunrise_text,
     );
     draw_text_mut(
-        img,
-        RED,
-        cx + 18,
-        bar_y + 15,
+        canvas,
+        COLOR_RED,
+        center_x + 18,
+        pill_y + 15,
         PxScale::from(50.0),
         font,
-        sunset,
+        sunset_text,
     );
-
     draw_text_mut(
-        img,
-        DARK_GRAY,
-        bar_x + 48,
-        bar_y + 88,
+        canvas,
+        COLOR_DARK_GRAY,
+        pill_x + 48,
+        pill_y + 88,
         PxScale::from(34.0),
         font,
         "日出",
     );
     draw_text_mut(
-        img,
-        DARK_GRAY,
-        cx + 52,
-        bar_y + 88,
+        canvas,
+        COLOR_DARK_GRAY,
+        center_x + 52,
+        pill_y + 88,
         PxScale::from(34.0),
         font,
         "日沒",
     );
 }
 
-fn draw_border_box(img: &mut RgbImage, x: i32, y: i32, w: u32, h: u32) {
-    for t in 0..3 {
+/// 繪製 3 像素寬的電子紙高對比外框矩形。
+fn draw_border_box(canvas: &mut RgbImage, box_x: i32, box_y: i32, box_width: u32, box_height: u32) {
+    // 連續向內繪製三層空心矩形以形成粗黑邊框。
+    for border_inset in 0..3 {
         draw_hollow_rect_mut(
-            img,
-            Rect::at(x + t, y + t).of_size(w - (t as u32) * 2, h - (t as u32) * 2),
-            BLACK,
+            canvas,
+            Rect::at(box_x + border_inset, box_y + border_inset).of_size(
+                box_width - (border_inset as u32) * 2,
+                box_height - (border_inset as u32) * 2,
+            ),
+            COLOR_BLACK,
         );
     }
 }
 
-fn format_day_parts(date_str: &str, idx: usize) -> (String, String) {
-    let md = date_str.get(5..).unwrap_or(date_str).replace('-', "/");
-    if idx == 0 {
-        return ("今天".to_string(), md);
+/// 將 YYYY-MM-DD 日期字串轉換為「星期幾／今天」與「MM/DD」兩段顯示文字。
+fn format_day_parts(date_str: &str, day_index: usize) -> (String, String) {
+    let month_day = date_str.get(5..).unwrap_or(date_str).replace('-', "/");
+
+    // 首日顯示「今天」，其餘日期直接透過 Weekday 列舉取得中文星期（無額外字串配置）。
+    if day_index == 0 {
+        return ("今天".to_string(), month_day);
     }
-    if let Ok(d) = NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
-        let w = match d.format("%u").to_string().as_str() {
-            "1" => "週一",
-            "2" => "週二",
-            "3" => "週三",
-            "4" => "週四",
-            "5" => "週五",
-            "6" => "週六",
-            "7" => "週日",
-            _ => "",
+    if let Ok(parsed_date) = NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
+        let weekday_label = match parsed_date.weekday() {
+            Weekday::Mon => "週一",
+            Weekday::Tue => "週二",
+            Weekday::Wed => "週三",
+            Weekday::Thu => "週四",
+            Weekday::Fri => "週五",
+            Weekday::Sat => "週六",
+            Weekday::Sun => "週日",
         };
-        return (w.to_string(), md);
+        return (weekday_label.to_string(), month_day);
     }
     (date_str.to_string(), String::new())
 }
 
+/// 渲染指定行政區的 1072x1448 Kobo 專用天氣看板並儲存為 PNG 檔案。
 pub fn render_kobo_dashboard(
     district_name: &str,
     updated_at: &str,
     city_data: &Value,
-    out_path: &Path,
+    output_path: &Path,
 ) -> Result<(), String> {
-    let font = load_font()?;
-    let mut img = RgbImage::from_pixel(WIDTH, HEIGHT, WHITE);
+    // 載入粗體中文字型並初始化純白底畫布。
+    let font = load_cjk_font()?;
+    let mut canvas = RgbImage::from_pixel(CANVAS_WIDTH, CANVAS_HEIGHT, COLOR_WHITE);
 
-    let margin = 16i32;
-    let inner_w = WIDTH - (margin as u32) * 2;
+    let outer_margin = 16i32;
+    let inner_width = CANVAS_WIDTH - (outer_margin as u32) * 2;
 
-    // 1. Header & Current Weather Card (y: 16..420)
-    draw_border_box(&mut img, margin, 16, inner_w, 404);
+    // 1. 繪製頂部資訊卡（桃園大園名稱、更新時間、即時溫度與風場）。
+    draw_border_box(&mut canvas, outer_margin, 16, inner_width, 404);
     draw_text_mut(
-        &mut img,
-        BLACK,
-        margin + 20,
+        &mut canvas,
+        COLOR_BLACK,
+        outer_margin + 20,
         30,
         PxScale::from(68.0),
         &font,
-        &format!("桃園 {}", district_name),
+        &format!("桃園 {district_name}"),
     );
-    let short_upd = updated_at.get(5..).unwrap_or(updated_at);
+    let short_updated_at = updated_at.get(5..).unwrap_or(updated_at);
     draw_text_mut(
-        &mut img,
-        DARK_GRAY,
-        margin + 24,
+        &mut canvas,
+        COLOR_DARK_GRAY,
+        outer_margin + 24,
         106,
         PxScale::from(34.0),
         &font,
-        &format!("更新 {}", short_upd),
+        &format!("更新 {short_updated_at}"),
     );
 
-    let cur = &city_data["current"];
-    let temp = cur["temperature_2m"].as_f64().unwrap_or(0.0).round() as i32;
-    let feel = cur["apparent_temperature"].as_f64().unwrap_or(0.0).round() as i32;
-    let hum = cur["relative_humidity_2m"].as_f64().unwrap_or(0.0).round() as i32;
-    let wdir = cur["wind_direction_10m"].as_f64().unwrap_or(0.0);
-    let wspd = cur["wind_speed_10m"].as_f64().unwrap_or(0.0).round() as i32;
-    let wcode = cur["weather_code"].as_i64().unwrap_or(2);
-    let (cond_txt, cond_color) = weather_code_to_short(wcode);
+    // 解析即時天氣觀測與今日日出／日沒時間。
+    let current_weather = &city_data["current"];
+    let current_temp = current_weather["temperature_2m"]
+        .as_f64()
+        .unwrap_or(0.0)
+        .round() as i32;
+    let apparent_temp = current_weather["apparent_temperature"]
+        .as_f64()
+        .unwrap_or(0.0)
+        .round() as i32;
+    let humidity_percent = current_weather["relative_humidity_2m"]
+        .as_f64()
+        .unwrap_or(0.0)
+        .round() as i32;
+    let wind_direction_deg = current_weather["wind_direction_10m"].as_f64().unwrap_or(0.0);
+    let wind_speed_kmh = current_weather["wind_speed_10m"]
+        .as_f64()
+        .unwrap_or(0.0)
+        .round() as i32;
+    let current_weather_code = current_weather["weather_code"].as_i64().unwrap_or(2);
+    let (current_cond_text, current_cond_color) = weather_code_to_short(current_weather_code);
 
-    let sunrise = city_data["daily"]["sunrise"]
+    let sunrise_time = city_data["daily"]["sunrise"]
         .get(0)
-        .and_then(|v| v.as_str())
-        .and_then(|s| s.get(11..16))
+        .and_then(Value::as_str)
+        .and_then(|iso_str| iso_str.get(11..16))
         .unwrap_or("--:--");
-    let sunset = city_data["daily"]["sunset"]
+    let sunset_time = city_data["daily"]["sunset"]
         .get(0)
-        .and_then(|v| v.as_str())
-        .and_then(|s| s.get(11..16))
+        .and_then(Value::as_str)
+        .and_then(|iso_str| iso_str.get(11..16))
         .unwrap_or("--:--");
 
-    // Huge current temperature + condition + wind (left side)
+    // 繪製左側超大即時溫度、體感濕度與風向風速。
     draw_text_mut(
-        &mut img,
-        BLACK,
-        margin + 18,
+        &mut canvas,
+        COLOR_BLACK,
+        outer_margin + 18,
         148,
         PxScale::from(166.0),
         &font,
-        &format!("{}°", temp),
+        &format!("{current_temp}°"),
     );
     draw_text_mut(
-        &mut img,
-        cond_color,
-        margin + 290,
+        &mut canvas,
+        current_cond_color,
+        outer_margin + 290,
         166,
         PxScale::from(58.0),
         &font,
-        cond_txt,
+        current_cond_text,
     );
     draw_text_mut(
-        &mut img,
-        BLACK,
-        margin + 290,
+        &mut canvas,
+        COLOR_BLACK,
+        outer_margin + 290,
         236,
         PxScale::from(38.0),
         &font,
-        &format!("體感{}° 濕度{}%", feel, hum),
+        &format!("體感{apparent_temp}° 濕度{humidity_percent}%"),
     );
-    draw_wind_arrow(&mut img, margin + 44, 360, wdir, 22.0, BLUE);
+    draw_wind_arrow(
+        &mut canvas,
+        outer_margin + 44,
+        360,
+        wind_direction_deg,
+        22.0,
+        COLOR_BLUE,
+    );
     draw_text_mut(
-        &mut img,
-        BLUE,
-        margin + 80,
+        &mut canvas,
+        COLOR_BLUE,
+        outer_margin + 80,
         336,
         PxScale::from(48.0),
         &font,
-        &format!("{}風 {} km/h", deg_to_short_compass(wdir), wspd),
+        &format!(
+            "{}風 {} km/h",
+            degrees_to_short_compass(wind_direction_deg),
+            wind_speed_kmh
+        ),
     );
 
-    // Vertical divider & Garmin-style Sunrise/Sunset widget on right side
-    draw_filled_rect_mut(&mut img, Rect::at(676, 36).of_size(3, 364), LIGHT_GRAY);
-    draw_garmin_sun_widget(&mut img, 864, 168, &font, sunrise, sunset);
+    // 繪製右側垂直分隔線與 Garmin 風格日出／日沒元件。
+    draw_filled_rect_mut(
+        &mut canvas,
+        Rect::at(676, 36).of_size(3, 364),
+        COLOR_LIGHT_GRAY,
+    );
+    draw_garmin_sun_widget(&mut canvas, 864, 168, &font, sunrise_time, sunset_time);
 
-    // 2. 7-Day Forecast Card (y: 436..1432)
-    let fc_y = 436i32;
-    let fc_h = 996u32;
-    draw_border_box(&mut img, margin, fc_y, inner_w, fc_h);
+    // 2. 繪製未來七天預報卡片外框與標題列。
+    let forecast_card_y = 436i32;
+    let forecast_card_height = 996u32;
+    draw_border_box(
+        &mut canvas,
+        outer_margin,
+        forecast_card_y,
+        inner_width,
+        forecast_card_height,
+    );
     draw_text_mut(
-        &mut img,
-        BLACK,
-        margin + 20,
-        fc_y + 14,
+        &mut canvas,
+        COLOR_BLACK,
+        outer_margin + 20,
+        forecast_card_y + 14,
         PxScale::from(48.0),
         &font,
         "未來七天預報",
     );
     draw_text_mut(
-        &mut img,
-        DARK_GRAY,
+        &mut canvas,
+        COLOR_DARK_GRAY,
         696,
-        fc_y + 26,
+        forecast_card_y + 26,
         PxScale::from(32.0),
         &font,
         "降雨 / 氣溫 / 風向",
     );
     draw_filled_rect_mut(
-        &mut img,
-        Rect::at(margin + 16, fc_y + 74).of_size(inner_w - 32, 3),
-        BLACK,
+        &mut canvas,
+        Rect::at(outer_margin + 16, forecast_card_y + 74).of_size(inner_width - 32, 3),
+        COLOR_BLACK,
     );
 
-    let daily = &city_data["daily"];
-    let dates = daily["time"].as_array().cloned().unwrap_or_default();
-    let max_ts = daily["temperature_2m_max"].as_array().cloned().unwrap_or_default();
-    let min_ts = daily["temperature_2m_min"].as_array().cloned().unwrap_or_default();
-    let pops = daily["precipitation_probability_max"]
+    // 直接借用 daily JSON 陣列切片，避免多餘的 Vec 配置與複製。
+    let daily_data = &city_data["daily"];
+    let empty_slice: &[Value] = &[];
+    let date_list = daily_data["time"].as_array().map(Vec::as_slice).unwrap_or(empty_slice);
+    let max_temp_list = daily_data["temperature_2m_max"]
         .as_array()
-        .cloned()
-        .unwrap_or_default();
-    let codes = daily["weather_code"].as_array().cloned().unwrap_or_default();
-    let wdirs = daily["wind_direction_10m_dominant"]
+        .map(Vec::as_slice)
+        .unwrap_or(empty_slice);
+    let min_temp_list = daily_data["temperature_2m_min"]
         .as_array()
-        .cloned()
-        .unwrap_or_default();
-    let wspds = daily["wind_speed_10m_max"]
+        .map(Vec::as_slice)
+        .unwrap_or(empty_slice);
+    let pop_list = daily_data["precipitation_probability_max"]
         .as_array()
-        .cloned()
-        .unwrap_or_default();
+        .map(Vec::as_slice)
+        .unwrap_or(empty_slice);
+    let code_list = daily_data["weather_code"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(empty_slice);
+    let wind_dir_list = daily_data["wind_direction_10m_dominant"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(empty_slice);
+    let wind_speed_list = daily_data["wind_speed_10m_max"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(empty_slice);
 
-    let mut g_min = 999.0_f64;
-    let mut g_max = -999.0_f64;
-    for i in 0..dates.len() {
-        if let Some(v) = min_ts.get(i).and_then(|x| x.as_f64()) {
-            g_min = g_min.min(v);
+    // 計算七天內的全域最低與最高溫，作為溫差長條圖的統一比例尺。
+    let mut global_min_temp = 999.0_f64;
+    let mut global_max_temp = -999.0_f64;
+    for day_index in 0..date_list.len() {
+        if let Some(temp_min) = min_temp_list.get(day_index).and_then(Value::as_f64) {
+            global_min_temp = global_min_temp.min(temp_min);
         }
-        if let Some(v) = max_ts.get(i).and_then(|x| x.as_f64()) {
-            g_max = g_max.max(v);
+        if let Some(temp_max) = max_temp_list.get(day_index).and_then(Value::as_f64) {
+            global_max_temp = global_max_temp.max(temp_max);
         }
     }
-    let span = (g_max - g_min).max(1.0);
+    let temp_span = (global_max_temp - global_min_temp).max(1.0);
 
-    let row_start_y = fc_y + 88;
-    let row_h = 128i32;
+    // 逐列繪製未來七天預報列（每列高度 128px）。
+    let row_start_y = forecast_card_y + 88;
+    let row_height = 128i32;
 
-    for i in 0..dates.len().min(7) {
-        let ry = row_start_y + (i as i32) * row_h;
-        if i > 0 {
+    for (day_index, date_value) in date_list.iter().take(7).enumerate() {
+        let row_y = row_start_y + (day_index as i32) * row_height;
+        if day_index > 0 {
             draw_filled_rect_mut(
-                &mut img,
-                Rect::at(margin + 18, ry - 4).of_size(inner_w - 36, 2),
-                LIGHT_GRAY,
+                &mut canvas,
+                Rect::at(outer_margin + 18, row_y - 4).of_size(inner_width - 36, 2),
+                COLOR_LIGHT_GRAY,
             );
         }
 
-        let date_str = dates[i].as_str().unwrap_or("");
-        let (day_main, day_sub) = format_day_parts(date_str, i);
-        let d_code = codes.get(i).and_then(|x| x.as_i64()).unwrap_or(2);
-        let (d_cond, d_color) = weather_code_to_short(d_code);
-        let d_pop = pops.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0).round() as i32;
-        let t_min = min_ts.get(i).and_then(|x| x.as_f64()).unwrap_or(20.0);
-        let t_max = max_ts.get(i).and_then(|x| x.as_f64()).unwrap_or(25.0);
-        let d_wdir = wdirs.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0);
-        let d_wspd = wspds.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0).round() as i32;
+        let date_str = date_value.as_str().unwrap_or("");
+        let (day_main_label, day_sub_label) = format_day_parts(date_str, day_index);
+        let day_weather_code = code_list.get(day_index).and_then(Value::as_i64).unwrap_or(2);
+        let (day_cond_text, day_cond_color) = weather_code_to_short(day_weather_code);
+        let day_pop = pop_list
+            .get(day_index)
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+            .round() as i32;
+        let day_min_temp = min_temp_list
+            .get(day_index)
+            .and_then(Value::as_f64)
+            .unwrap_or(20.0);
+        let day_max_temp = max_temp_list
+            .get(day_index)
+            .and_then(Value::as_f64)
+            .unwrap_or(25.0);
+        let day_wind_deg = wind_dir_list
+            .get(day_index)
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let day_wind_kmh = wind_speed_list
+            .get(day_index)
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+            .round() as i32;
 
-        // Date (2 stacked big lines)
-        draw_text_mut(&mut img, BLACK, margin + 18, ry + 18, PxScale::from(50.0), &font, &day_main);
-        draw_text_mut(&mut img, DARK_GRAY, margin + 22, ry + 76, PxScale::from(34.0), &font, &day_sub);
-
-        // Condition
-        draw_text_mut(&mut img, d_color, 198, ry + 38, PxScale::from(48.0), &font, d_cond);
-
-        // Rain %
+        // 繪製日期、天氣狀態與降雨機率。
         draw_text_mut(
-            &mut img,
-            BLUE,
-            345,
-            ry + 38,
+            &mut canvas,
+            COLOR_BLACK,
+            outer_margin + 18,
+            row_y + 18,
+            PxScale::from(50.0),
+            &font,
+            &day_main_label,
+        );
+        draw_text_mut(
+            &mut canvas,
+            COLOR_DARK_GRAY,
+            outer_margin + 22,
+            row_y + 76,
+            PxScale::from(34.0),
+            &font,
+            &day_sub_label,
+        );
+        draw_text_mut(
+            &mut canvas,
+            day_cond_color,
+            198,
+            row_y + 38,
             PxScale::from(48.0),
             &font,
-            &format!("{}%", d_pop),
+            day_cond_text,
+        );
+        draw_text_mut(
+            &mut canvas,
+            COLOR_BLUE,
+            345,
+            row_y + 38,
+            PxScale::from(48.0),
+            &font,
+            &format!("{day_pop}%"),
         );
 
-        // Min Temp + Bar + Max Temp
+        // 繪製最低溫、比例溫差條與最高溫。
         draw_text_mut(
-            &mut img,
-            BLUE,
+            &mut canvas,
+            COLOR_BLUE,
             468,
-            ry + 38,
+            row_y + 38,
             PxScale::from(48.0),
             &font,
-            &format!("{}°", t_min.round() as i32),
+            &format!("{}°", day_min_temp.round() as i32),
         );
 
         let bar_x = 562;
-        let bar_w = 100.0_f64;
+        let bar_width = 100.0_f64;
         draw_filled_rect_mut(
-            &mut img,
-            Rect::at(bar_x, ry + 52).of_size(bar_w as u32, 24),
-            LIGHT_GRAY,
+            &mut canvas,
+            Rect::at(bar_x, row_y + 52).of_size(bar_width as u32, 24),
+            COLOR_LIGHT_GRAY,
         );
-        let left_px = (((t_min - g_min) / span) * bar_w).round() as i32;
-        let fill_w = ((((t_max - t_min) / span) * bar_w).round() as u32).max(20);
+        let bar_left_offset = (((day_min_temp - global_min_temp) / temp_span) * bar_width).round() as i32;
+        let bar_fill_width =
+            ((((day_max_temp - day_min_temp) / temp_span) * bar_width).round() as u32).max(20);
         draw_filled_rect_mut(
-            &mut img,
-            Rect::at(bar_x + left_px, ry + 52).of_size(fill_w, 24),
-            RED,
+            &mut canvas,
+            Rect::at(bar_x + bar_left_offset, row_y + 52).of_size(bar_fill_width, 24),
+            COLOR_RED,
         );
 
         draw_text_mut(
-            &mut img,
-            RED,
+            &mut canvas,
+            COLOR_RED,
             676,
-            ry + 38,
+            row_y + 38,
             PxScale::from(48.0),
             &font,
-            &format!("{}°", t_max.round() as i32),
+            &format!("{}°", day_max_temp.round() as i32),
         );
 
-        // Wind Arrow + Compass + Speed
-        draw_wind_arrow(&mut img, 800, ry + 62, d_wdir, 18.0, GREEN);
+        // 繪製風向旋轉箭頭、方位與最大風速。
+        draw_wind_arrow(&mut canvas, 800, row_y + 62, day_wind_deg, 18.0, COLOR_GREEN);
         draw_text_mut(
-            &mut img,
-            BLACK,
+            &mut canvas,
+            COLOR_BLACK,
             828,
-            ry + 40,
+            row_y + 40,
             PxScale::from(44.0),
             &font,
-            &format!("{} {}", deg_to_short_compass(d_wdir), d_wspd),
+            &format!("{} {}", degrees_to_short_compass(day_wind_deg), day_wind_kmh),
         );
     }
 
-    img.save(out_path)
-        .map_err(|e| format!("failed to save kobo dashboard {}: {e}", out_path.display()))
+    // 將渲染完成的 Kobo 看板圖輸出至指定 PNG 路徑。
+    canvas
+        .save(output_path)
+        .map_err(|err| format!("儲存 Kobo 看板圖 {} 失敗: {err}", output_path.display()))
 }
