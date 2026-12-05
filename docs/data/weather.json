@@ -96,7 +96,7 @@
         "wind_speed_10m_max": "km/h"
       },
       "elevation": 24.0,
-      "generationtime_ms": 0.732421875,
+      "generationtime_ms": 0.8554458618164062,
       "latitude": 25.06151,
       "longitude": 121.228455,
       "timezone": "Asia/Taipei",
@@ -104,5 +104,5 @@
       "utc_offset_seconds": 28800
     }
   },
-  "updated_at": "2026-12-05 17:49"
+  "updated_at": "2026-12-05 17:58"
 }
