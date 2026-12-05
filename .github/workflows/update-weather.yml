@@ -18,15 +18,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
 
       - name: Fetch weather and cloud maps
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
-        run: python scripts/update_weather.py
+        run: cargo run --release
 
       - name: Commit and push updated data
         run: |

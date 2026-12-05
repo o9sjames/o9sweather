@@ -29,5 +29,5 @@
 
 ## 專案結構
 * `docs/index.html`：響應式天氣與雲圖網頁（採 Kobo 相容 ES5 語法與 Inline SVG）。
-* `scripts/update_weather.py`：向 Open-Meteo API 抓取 7 日預報，並向中央氣象署下載最新雷達與衛星雲圖。
-* `.github/workflows/update-weather.yml`：每 30 分鐘自動更新圖資與數據的 GitHub Actions 排程。
+* `Cargo.toml` & `src/main.rs`：Rust 後端更新程式，向中央氣象署開放資料 (CWA) 與 Open-Meteo 抓取觀音、大園 7 日預報與即時觀測，並下載最新雷達與衛星雲圖。
+* `.github/workflows/update-weather.yml`：每 30 分鐘透過 Rust 自動更新圖資與數據的 GitHub Actions 排程。
