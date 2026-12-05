@@ -1,3 +1,5 @@
+mod render;
+
 use chrono::{FixedOffset, Utc};
 use reqwest::blocking::Client;
 use serde_json::{json, Map, Value};
@@ -396,6 +398,17 @@ fn main() {
         match download_file(&client, url, &dest) {
             Ok(()) => println!("Downloaded {filename}"),
             Err(e) => eprintln!("Failed to download {filename}: {e}"),
+        }
+    }
+
+    let radar_path = assets_dir.join("radar.png");
+    for d in DISTRICTS {
+        if let Some(city_val) = result["cities"].get(d.key) {
+            let out_img = assets_dir.join(format!("kobo-{}.png", d.key));
+            match render::render_kobo_dashboard(d.name, &now_str, city_val, &radar_path, &out_img) {
+                Ok(()) => println!("Rendered Kobo dashboard: {}", out_img.display()),
+                Err(e) => eprintln!("Failed to render Kobo dashboard for {}: {e}", d.key),
+            }
         }
     }
 }

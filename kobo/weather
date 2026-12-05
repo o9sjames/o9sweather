@@ -1,0 +1,7 @@
+# 將此檔案複製到 Kobo 的 .adds/nm/weather（檔名可任意，無副檔名）
+# 主畫面與看書時右上角選單皆可一鍵開啟觀音 / 大園天氣看板
+
+menu_item :main   :觀音天氣 :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html?area=guanyin
+menu_item :main   :大園天氣 :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html?area=dayuan
+menu_item :reader :觀音天氣 :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html?area=guanyin
+menu_item :reader :大園天氣 :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html?area=dayuan

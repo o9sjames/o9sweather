@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kobo 天氣看板</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #000000;
+      font-family: sans-serif;
+      text-align: center;
+    }
+    .nav {
+      padding: 8px 4px;
+      border-bottom: 2px solid #000000;
+      background: #ffffff;
+    }
+    .nav a {
+      display: inline-block;
+      margin: 0 6px;
+      padding: 6px 14px;
+      border: 2px solid #000000;
+      color: #000000;
+      background: #ffffff;
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .nav a.active {
+      background: #000000;
+      color: #ffffff;
+    }
+    .board {
+      width: 100%;
+      max-width: 1072px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <a id="btnGuanyin" href="?area=guanyin">觀音區</a>
+    <a id="btnDayuan" href="?area=dayuan">大園區</a>
+    <a id="btnSat" href="?area=sat">衛星雲圖</a>
+    <a id="btnIr" href="?area=ir">紅外線</a>
+  </div>
+  <img id="boardImg" class="board" src="./assets/kobo-guanyin.png" alt="天氣看板載入中">
+
+  <script>
+    (function () {
+      var s = window.location.search;
+      var area = "guanyin";
+      if (s.indexOf("area=dayuan") !== -1) area = "dayuan";
+      else if (s.indexOf("area=sat") !== -1) area = "sat";
+      else if (s.indexOf("area=ir") !== -1) area = "ir";
+
+      var srcMap = {
+        guanyin: "./assets/kobo-guanyin.png",
+        dayuan: "./assets/kobo-dayuan.png",
+        sat: "./assets/satellite.jpg",
+        ir: "./assets/satellite_ir.jpg"
+      };
+      var btnMap = {
+        guanyin: "btnGuanyin",
+        dayuan: "btnDayuan",
+        sat: "btnSat",
+        ir: "btnIr"
+      };
+
+      document.getElementById(btnMap[area]).className = "active";
+      document.getElementById("boardImg").src = srcMap[area] + "?t=" + new Date().getTime();
+    })();
+  </script>
+</body>
+</html>
