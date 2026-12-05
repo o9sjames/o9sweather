@@ -2,8 +2,8 @@ use ab_glyph::{FontVec, PxScale};
 use chrono::NaiveDate;
 use image::{Rgb, RgbImage};
 use imageproc::drawing::{
-    draw_filled_circle_mut, draw_filled_rect_mut, draw_hollow_rect_mut, draw_line_segment_mut,
-    draw_polygon_mut, draw_text_mut,
+    draw_filled_circle_mut, draw_filled_rect_mut, draw_hollow_circle_mut, draw_hollow_rect_mut,
+    draw_line_segment_mut, draw_polygon_mut, draw_text_mut,
 };
 use imageproc::point::Point;
 use imageproc::rect::Rect;
@@ -102,40 +102,122 @@ fn draw_wind_arrow(img: &mut RgbImage, cx: i32, cy: i32, deg: f64, radius: f64, 
     draw_polygon_mut(img, &pts, color);
 }
 
-fn draw_sunrise_sunset_icon(img: &mut RgbImage, cx: i32, cy: i32) {
-    // Warm sun circle above horizon
+fn draw_garmin_sun_widget(
+    img: &mut RgbImage,
+    cx: i32,
+    arc_y: i32,
+    font: &FontVec,
+    sunrise: &str,
+    sunset: &str,
+) {
+    // 1. Shallow curved horizon arc (like Garmin Instinct watch face)
+    let half_w = 124i32;
+    let mut prev: Option<(f32, f32)> = None;
+    for dx in (-half_w..=half_w).step_by(4) {
+        let norm = (dx as f32) / (half_w as f32);
+        let y = (arc_y as f32) + 20.0 * norm * norm;
+        let x = (cx + dx) as f32;
+        if let Some((px, py)) = prev {
+            for t in [-1.0_f32, 0.0, 1.0] {
+                draw_line_segment_mut(img, (px, py + t), (x, y + t), BLACK);
+            }
+        }
+        prev = Some((x, y));
+    }
+
+    // 2. Sun with rays peeking behind a crisp cloud sitting on the arc
+    let sun_cx = cx - 22;
+    let sun_cy = arc_y - 34;
     let sun_color = Rgb([245, 158, 11]);
-    draw_filled_circle_mut(img, (cx, cy), 34, sun_color);
-
-    // Mask bottom half below horizon with white so it forms a rising/setting sun
-    draw_filled_rect_mut(
-        img,
-        Rect::at(cx - 56, cy + 8).of_size(112, 42),
-        WHITE,
-    );
-
-    // Sun rays
+    draw_filled_circle_mut(img, (sun_cx, sun_cy), 16, sun_color);
     let rays = [
-        (0.0_f32, -46.0_f32, 0.0_f32, -60.0_f32),
-        (-34.0, -34.0, -44.0, -44.0),
-        (34.0, -34.0, 44.0, -44.0),
-        (-48.0, -6.0, -62.0, -6.0),
-        (48.0, -6.0, 62.0, -6.0),
+        (0.0_f32, -22.0_f32, 0.0_f32, -30.0_f32),
+        (-16.0, -16.0, -22.0, -22.0),
+        (16.0, -16.0, 22.0, -22.0),
+        (-22.0, 0.0, -30.0, 0.0),
     ];
     for (x1, y1, x2, y2) in rays {
-        for offset in [-1.0_f32, 0.0, 1.0] {
+        for off in [-1.0_f32, 0.0, 1.0] {
             draw_line_segment_mut(
                 img,
-                (cx as f32 + x1 + offset, cy as f32 + y1),
-                (cx as f32 + x2 + offset, cy as f32 + y2),
+                (sun_cx as f32 + x1 + off, sun_cy as f32 + y1),
+                (sun_cx as f32 + x2 + off, sun_cy as f32 + y2),
                 ORANGE,
             );
         }
     }
 
-    // Horizon line & subtle sea/ground wave line
-    draw_filled_rect_mut(img, Rect::at(cx - 64, cy + 8).of_size(128, 4), BLACK);
-    draw_filled_rect_mut(img, Rect::at(cx - 42, cy + 20).of_size(84, 3), BLUE);
+    // Cloud foreground (white fill + black outline)
+    let cl_y = arc_y - 18;
+    let puffs = [
+        (cx - 12, cl_y - 2, 16),
+        (cx + 8, cl_y - 6, 20),
+        (cx + 28, cl_y + 2, 14),
+    ];
+    for &(px, py, r) in &puffs {
+        draw_filled_circle_mut(img, (px, py), r + 3, BLACK);
+    }
+    draw_filled_rect_mut(img, Rect::at(cx - 28, cl_y - 2).of_size(70, 21), BLACK);
+    for &(px, py, r) in &puffs {
+        draw_filled_circle_mut(img, (px, py), r, WHITE);
+    }
+    draw_filled_rect_mut(img, Rect::at(cx - 25, cl_y).of_size(64, 16), WHITE);
+    draw_hollow_circle_mut(img, (cx - 12, cl_y - 2), 16, BLACK);
+
+    // 3. Garmin-style chamfered/pill bar below arc:  06:28 | 17:09
+    let bar_w = 248u32;
+    let bar_h = 50u32;
+    let bar_x = cx - (bar_w as i32) / 2;
+    let bar_y = arc_y + 38;
+
+    draw_filled_rect_mut(img, Rect::at(bar_x, bar_y).of_size(bar_w, bar_h), BLACK);
+    draw_filled_rect_mut(
+        img,
+        Rect::at(bar_x + 3, bar_y + 3).of_size(bar_w - 6, bar_h - 6),
+        WHITE,
+    );
+    // Center vertical divider
+    draw_filled_rect_mut(img, Rect::at(cx - 1, bar_y + 6).of_size(3, bar_h - 12), BLACK);
+
+    // Sunrise & Sunset times inside the pill
+    draw_text_mut(
+        img,
+        ORANGE,
+        bar_x + 18,
+        bar_y + 10,
+        PxScale::from(30.0),
+        font,
+        sunrise,
+    );
+    draw_text_mut(
+        img,
+        RED,
+        cx + 18,
+        bar_y + 10,
+        PxScale::from(30.0),
+        font,
+        sunset,
+    );
+
+    // Subtle labels below the pill
+    draw_text_mut(
+        img,
+        DARK_GRAY,
+        bar_x + 34,
+        bar_y + 56,
+        PxScale::from(22.0),
+        font,
+        "日出",
+    );
+    draw_text_mut(
+        img,
+        DARK_GRAY,
+        cx + 38,
+        bar_y + 56,
+        PxScale::from(22.0),
+        font,
+        "日沒",
+    );
 }
 
 fn draw_border_box(img: &mut RgbImage, x: i32, y: i32, w: u32, h: u32) {
@@ -255,28 +337,10 @@ pub fn render_kobo_dashboard(
         &format!("{} {} km/h", deg_to_compass(wdir), wspd),
     );
 
-    // Vertical divider & Sunrise/Sunset illustration + times on the right side
+    // Vertical divider & Garmin-style Sunrise/Sunset widget on the right side
     let div_x = 718;
     draw_filled_rect_mut(&mut img, Rect::at(div_x, 52).of_size(2, 254), LIGHT_GRAY);
-    draw_sunrise_sunset_icon(&mut img, 876, 134);
-    draw_text_mut(
-        &mut img,
-        ORANGE,
-        782,
-        196,
-        PxScale::from(34.0),
-        &font,
-        &format!("日出  {}", sunrise),
-    );
-    draw_text_mut(
-        &mut img,
-        RED,
-        782,
-        248,
-        PxScale::from(34.0),
-        &font,
-        &format!("日沒  {}", sunset),
-    );
+    draw_garmin_sun_widget(&mut img, 876, 158, &font, sunrise, sunset);
 
     // 2. 7-Day Forecast Card (y: 356..1420)
     let fc_y = 356i32;
