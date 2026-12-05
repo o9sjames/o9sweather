@@ -144,8 +144,8 @@ pub fn render_kobo_dashboard(
         &mut img,
         BLACK,
         margin + 28,
-        52,
-        PxScale::from(54.0),
+        48,
+        PxScale::from(52.0),
         &font,
         &format!("桃園市 {}", district_name),
     );
@@ -153,8 +153,8 @@ pub fn render_kobo_dashboard(
         &mut img,
         DARK_GRAY,
         margin + 28,
-        122,
-        PxScale::from(28.0),
+        112,
+        PxScale::from(26.0),
         &font,
         &format!("更新時間：{}", updated_at),
     );
@@ -168,12 +168,23 @@ pub fn render_kobo_dashboard(
     let wcode = cur["weather_code"].as_i64().unwrap_or(2);
     let (cond_txt, cond_color) = weather_code_to_text(wcode);
 
+    let sunrise = city_data["daily"]["sunrise"]
+        .get(0)
+        .and_then(|v| v.as_str())
+        .and_then(|s| s.get(11..16))
+        .unwrap_or("--:--");
+    let sunset = city_data["daily"]["sunset"]
+        .get(0)
+        .and_then(|v| v.as_str())
+        .and_then(|s| s.get(11..16))
+        .unwrap_or("--:--");
+
     draw_text_mut(
         &mut img,
         cond_color,
         margin + 28,
-        182,
-        PxScale::from(40.0),
+        162,
+        PxScale::from(38.0),
         &font,
         cond_txt,
     );
@@ -181,10 +192,19 @@ pub fn render_kobo_dashboard(
         &mut img,
         BLACK,
         margin + 28,
-        248,
-        PxScale::from(32.0),
+        218,
+        PxScale::from(30.0),
         &font,
         &format!("體感 {}°  ｜  相對濕度 {}%", feel, hum),
+    );
+    draw_text_mut(
+        &mut img,
+        ORANGE,
+        margin + 28,
+        266,
+        PxScale::from(30.0),
+        &font,
+        &format!("日出 {}  ｜  日沒 {}", sunrise, sunset),
     );
 
     // Current temperature & wind on right side

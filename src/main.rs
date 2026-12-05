@@ -97,7 +97,7 @@ fn fetch_open_meteo(client: &Client, lat: f64, lon: f64) -> Result<Value, String
     let url = format!(
         "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}\
         &current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m\
-        &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant\
+        &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,sunrise,sunset\
         &timezone=Asia%2FTaipei&forecast_days=7"
     );
     fetch_json(client, &url)
