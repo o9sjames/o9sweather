@@ -1,6 +1,6 @@
 use ab_glyph::{FontVec, PxScale};
 use chrono::NaiveDate;
-use image::{imageops, DynamicImage, Rgb, RgbImage};
+use image::{Rgb, RgbImage};
 use imageproc::drawing::{
     draw_filled_rect_mut, draw_hollow_rect_mut, draw_polygon_mut, draw_text_mut,
 };
@@ -130,33 +130,31 @@ pub fn render_kobo_dashboard(
     district_name: &str,
     updated_at: &str,
     city_data: &Value,
-    radar_path: &Path,
     out_path: &Path,
 ) -> Result<(), String> {
     let font = load_font()?;
     let mut img = RgbImage::from_pixel(WIDTH, HEIGHT, WHITE);
 
-    // Outer padding: 28px
     let margin = 28i32;
     let inner_w = WIDTH - (margin as u32) * 2;
 
-    // 1. Header Card (y: 28..190)
-    draw_border_box(&mut img, margin, 28, inner_w, 165);
+    // 1. Header & Current Weather Card (y: 28..330)
+    draw_border_box(&mut img, margin, 28, inner_w, 302);
     draw_text_mut(
         &mut img,
         BLACK,
-        margin + 24,
-        46,
-        PxScale::from(44.0),
+        margin + 28,
+        52,
+        PxScale::from(54.0),
         &font,
         &format!("桃園市 {}", district_name),
     );
     draw_text_mut(
         &mut img,
         DARK_GRAY,
-        margin + 24,
-        102,
-        PxScale::from(24.0),
+        margin + 28,
+        122,
+        PxScale::from(28.0),
         &font,
         &format!("更新時間：{}", updated_at),
     );
@@ -173,87 +171,59 @@ pub fn render_kobo_dashboard(
     draw_text_mut(
         &mut img,
         cond_color,
-        margin + 24,
-        138,
-        PxScale::from(30.0),
+        margin + 28,
+        182,
+        PxScale::from(40.0),
         &font,
-        &format!("{} ｜ 體感 {}° ｜ 濕度 {}%", cond_txt, feel, hum),
+        cond_txt,
     );
-
-    // Current temp & wind on right side of header
     draw_text_mut(
         &mut img,
         BLACK,
-        740,
-        42,
-        PxScale::from(88.0),
+        margin + 28,
+        248,
+        PxScale::from(32.0),
+        &font,
+        &format!("體感 {}°  ｜  相對濕度 {}%", feel, hum),
+    );
+
+    // Current temperature & wind on right side
+    draw_text_mut(
+        &mut img,
+        BLACK,
+        720,
+        48,
+        PxScale::from(132.0),
         &font,
         &format!("{}°", temp),
     );
-    draw_wind_arrow(&mut img, 760, 152, wdir, 14.0, BLUE);
+    draw_wind_arrow(&mut img, 740, 258, wdir, 20.0, BLUE);
     draw_text_mut(
         &mut img,
         BLUE,
-        785,
-        136,
-        PxScale::from(28.0),
+        776,
+        238,
+        PxScale::from(36.0),
         &font,
         &format!("{} {} km/h", deg_to_compass(wdir), wspd),
     );
 
-    // 2. Radar / Cloud Map Card (y: 212..750)
-    let map_y = 212i32;
-    let map_h = 540u32;
-    draw_border_box(&mut img, margin, map_y, inner_w, map_h);
-    draw_text_mut(
-        &mut img,
-        BLACK,
-        margin + 20,
-        map_y + 12,
-        PxScale::from(28.0),
-        &font,
-        "中央氣象署 即時雷達回波圖",
-    );
-
-    if radar_path.exists() {
-        if let Ok(dyn_img) = image::open(radar_path) {
-            let max_w = inner_w - 24;
-            let max_h = map_h - 60;
-            let resized: DynamicImage =
-                dyn_img.resize(max_w, max_h, imageops::FilterType::Lanczos3);
-            let rgb_radar = resized.to_rgb8();
-            let rx = margin + ((inner_w - rgb_radar.width()) / 2) as i32;
-            let ry = map_y + 48 + ((max_h - rgb_radar.height()) / 2) as i32;
-            imageops::replace(&mut img, &rgb_radar, rx as i64, ry as i64);
-        }
-    } else {
-        draw_text_mut(
-            &mut img,
-            DARK_GRAY,
-            margin + 280,
-            map_y + 240,
-            PxScale::from(28.0),
-            &font,
-            "雲圖暫時無法取得",
-        );
-    }
-
-    // 3. 7-Day Forecast Card (y: 772..1420)
-    let fc_y = 772i32;
-    let fc_h = 648u32;
+    // 2. 7-Day Forecast Card (y: 356..1420)
+    let fc_y = 356i32;
+    let fc_h = 1064u32;
     draw_border_box(&mut img, margin, fc_y, inner_w, fc_h);
     draw_text_mut(
         &mut img,
         BLACK,
-        margin + 20,
-        fc_y + 14,
-        PxScale::from(30.0),
+        margin + 28,
+        fc_y + 22,
+        PxScale::from(36.0),
         &font,
-        "未來七天天氣預報（含降雨機率・氣溫・風向風速）",
+        "未來七天天氣預報（降雨機率・氣溫・風向風速）",
     );
     draw_filled_rect_mut(
         &mut img,
-        Rect::at(margin + 16, fc_y + 56).of_size(inner_w - 32, 2),
+        Rect::at(margin + 20, fc_y + 74).of_size(inner_w - 40, 3),
         BLACK,
     );
 
@@ -287,15 +257,15 @@ pub fn render_kobo_dashboard(
     }
     let span = (g_max - g_min).max(1.0);
 
-    let row_start_y = fc_y + 68;
-    let row_h = 80i32;
+    let row_start_y = fc_y + 92;
+    let row_h = 136i32;
 
     for i in 0..dates.len().min(7) {
         let ry = row_start_y + (i as i32) * row_h;
         if i > 0 {
             draw_filled_rect_mut(
                 &mut img,
-                Rect::at(margin + 20, ry - 4).of_size(inner_w - 40, 1),
+                Rect::at(margin + 24, ry - 8).of_size(inner_w - 48, 2),
                 LIGHT_GRAY,
             );
         }
@@ -311,16 +281,16 @@ pub fn render_kobo_dashboard(
         let d_wspd = wspds.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0).round() as i32;
 
         // Date
-        draw_text_mut(&mut img, BLACK, margin + 22, ry + 20, PxScale::from(28.0), &font, &day_lbl);
+        draw_text_mut(&mut img, BLACK, margin + 26, ry + 42, PxScale::from(34.0), &font, &day_lbl);
         // Condition
-        draw_text_mut(&mut img, d_color, margin + 230, ry + 20, PxScale::from(28.0), &font, d_cond);
+        draw_text_mut(&mut img, d_color, margin + 265, ry + 42, PxScale::from(34.0), &font, d_cond);
         // Rain %
         draw_text_mut(
             &mut img,
             BLUE,
-            margin + 365,
-            ry + 20,
-            PxScale::from(28.0),
+            margin + 415,
+            ry + 42,
+            PxScale::from(32.0),
             &font,
             &format!("{}%", d_pop),
         );
@@ -329,46 +299,46 @@ pub fn render_kobo_dashboard(
         draw_text_mut(
             &mut img,
             BLUE,
-            margin + 455,
-            ry + 20,
-            PxScale::from(28.0),
+            margin + 505,
+            ry + 42,
+            PxScale::from(32.0),
             &font,
             &format!("{}°", t_min.round() as i32),
         );
 
-        let bar_x = margin + 520;
-        let bar_w = 170.0_f64;
+        let bar_x = margin + 575;
+        let bar_w = 150.0_f64;
         draw_filled_rect_mut(
             &mut img,
-            Rect::at(bar_x, ry + 28).of_size(bar_w as u32, 14),
+            Rect::at(bar_x, ry + 52).of_size(bar_w as u32, 18),
             LIGHT_GRAY,
         );
         let left_px = (((t_min - g_min) / span) * bar_w).round() as i32;
-        let fill_w = ((((t_max - t_min) / span) * bar_w).round() as u32).max(16);
+        let fill_w = ((((t_max - t_min) / span) * bar_w).round() as u32).max(18);
         draw_filled_rect_mut(
             &mut img,
-            Rect::at(bar_x + left_px, ry + 28).of_size(fill_w, 14),
+            Rect::at(bar_x + left_px, ry + 52).of_size(fill_w, 18),
             RED,
         );
 
         draw_text_mut(
             &mut img,
             RED,
-            margin + 705,
-            ry + 20,
-            PxScale::from(28.0),
+            margin + 740,
+            ry + 42,
+            PxScale::from(32.0),
             &font,
             &format!("{}°", t_max.round() as i32),
         );
 
         // Wind Arrow + Compass + Speed
-        draw_wind_arrow(&mut img, margin + 785, ry + 34, d_wdir, 12.0, GREEN);
+        draw_wind_arrow(&mut img, margin + 825, ry + 60, d_wdir, 14.0, GREEN);
         draw_text_mut(
             &mut img,
             BLACK,
-            margin + 806,
-            ry + 20,
-            PxScale::from(26.0),
+            margin + 850,
+            ry + 42,
+            PxScale::from(30.0),
             &font,
             &format!("{} {}", deg_to_compass(d_wdir), d_wspd),
         );

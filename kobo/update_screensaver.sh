@@ -1,7 +1,6 @@
 #!/bin/sh
-AREA="${1:-guanyin}"
 DIR="/mnt/onboard/.kobo/screensaver"
-URL="https://o9sjames.github.io/o9sweather/assets/kobo-${AREA}.png"
+URL="https://o9sjames.github.io/o9sweather/assets/kobo-dayuan.png"
 TMP="${DIR}/weather.png.tmp"
 OUT="${DIR}/weather.png"
 

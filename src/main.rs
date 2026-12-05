@@ -17,34 +17,13 @@ struct District {
     lon: f64,
 }
 
-const DISTRICTS: &[District] = &[
-    District {
-        key: "guanyin",
-        name: "觀音區",
-        station_keywords: &["觀音", "新屋"],
-        lat: 25.0365,
-        lon: 121.0822,
-    },
-    District {
-        key: "dayuan",
-        name: "大園區",
-        station_keywords: &["大園", "桃園農改"],
-        lat: 25.0644,
-        lon: 121.2022,
-    },
-];
-
-const MAPS: &[(&str, &str)] = &[
-    ("radar.png", "https://www.cwa.gov.tw/Data/radar/CV1_TW_1000.png"),
-    (
-        "satellite.jpg",
-        "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/O-B0032-001.jpg",
-    ),
-    (
-        "satellite_ir.jpg",
-        "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/O-B0032-003.jpg",
-    ),
-];
+const DISTRICTS: &[District] = &[District {
+    key: "dayuan",
+    name: "大園區",
+    station_keywords: &["大園", "桃園農改"],
+    lat: 25.0644,
+    lon: 121.2022,
+}];
 
 fn compass_to_deg(dir: &str) -> Option<f64> {
     match dir.trim() {
@@ -114,20 +93,6 @@ fn fetch_json(client: &Client, url: &str) -> Result<Value, String> {
         .map_err(|e| format!("json parse error: {e}"))
 }
 
-fn download_file(client: &Client, url: &str, dest: &Path) -> Result<(), String> {
-    let resp = client
-        .get(url)
-        .send()
-        .map_err(|e| format!("request error: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("HTTP {}", resp.status()));
-    }
-    let bytes = resp
-        .bytes()
-        .map_err(|e| format!("read bytes error: {e}"))?;
-    fs::write(dest, &bytes).map_err(|e| format!("write error: {e}"))
-}
-
 fn fetch_open_meteo(client: &Client, lat: f64, lon: f64) -> Result<Value, String> {
     let url = format!(
         "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}\
@@ -160,7 +125,9 @@ fn apply_cwa_observation(
         let mut matched: Option<(&Value, &str)> = None;
         'outer: for &kw in d.station_keywords {
             for st in stations {
-                if let Some(st_name) = get_ci(st, &["StationName", "stationName"]).and_then(|v| v.as_str()) {
+                if let Some(st_name) =
+                    get_ci(st, &["StationName", "stationName"]).and_then(|v| v.as_str())
+                {
                     if st_name.contains(kw) {
                         matched = Some((st, st_name));
                         break 'outer;
@@ -306,7 +273,9 @@ fn apply_cwa_weekly(
                         agg.pop = Some(agg.pop.map_or(v, |prev| prev.max(v)));
                     }
                 } else if el_name == "風向" {
-                    if let Some(w_txt) = get_ci(v_obj, &["WindDirection", "value"]).and_then(|v| v.as_str()) {
+                    if let Some(w_txt) =
+                        get_ci(v_obj, &["WindDirection", "value"]).and_then(|v| v.as_str())
+                    {
                         if let Some(deg) = compass_to_deg(w_txt) {
                             agg.wdir = Some(deg);
                         }
@@ -324,20 +293,51 @@ fn apply_cwa_weekly(
             let Some(agg) = by_date.get(dt) else {
                 continue;
             };
-            if let (Some(v), Some(arr)) = (agg.max_t, daily.get_mut("temperature_2m_max").and_then(|x| x.as_array_mut())) {
-                if idx < arr.len() { arr[idx] = json!(v); }
+            if let (Some(v), Some(arr)) = (
+                agg.max_t,
+                daily.get_mut("temperature_2m_max").and_then(|x| x.as_array_mut()),
+            ) {
+                if idx < arr.len() {
+                    arr[idx] = json!(v);
+                }
             }
-            if let (Some(v), Some(arr)) = (agg.min_t, daily.get_mut("temperature_2m_min").and_then(|x| x.as_array_mut())) {
-                if idx < arr.len() { arr[idx] = json!(v); }
+            if let (Some(v), Some(arr)) = (
+                agg.min_t,
+                daily.get_mut("temperature_2m_min").and_then(|x| x.as_array_mut()),
+            ) {
+                if idx < arr.len() {
+                    arr[idx] = json!(v);
+                }
             }
-            if let (Some(v), Some(arr)) = (agg.pop, daily.get_mut("precipitation_probability_max").and_then(|x| x.as_array_mut())) {
-                if idx < arr.len() { arr[idx] = json!(v); }
+            if let (Some(v), Some(arr)) = (
+                agg.pop,
+                daily
+                    .get_mut("precipitation_probability_max")
+                    .and_then(|x| x.as_array_mut()),
+            ) {
+                if idx < arr.len() {
+                    arr[idx] = json!(v);
+                }
             }
-            if let (Some(v), Some(arr)) = (agg.wdir, daily.get_mut("wind_direction_10m_dominant").and_then(|x| x.as_array_mut())) {
-                if idx < arr.len() { arr[idx] = json!(v); }
+            if let (Some(v), Some(arr)) = (
+                agg.wdir,
+                daily
+                    .get_mut("wind_direction_10m_dominant")
+                    .and_then(|x| x.as_array_mut()),
+            ) {
+                if idx < arr.len() {
+                    arr[idx] = json!(v);
+                }
             }
-            if let (Some(v), Some(arr)) = (agg.wspd, daily.get_mut("wind_speed_10m_max").and_then(|x| x.as_array_mut())) {
-                if idx < arr.len() { arr[idx] = json!(v); }
+            if let (Some(v), Some(arr)) = (
+                agg.wspd,
+                daily
+                    .get_mut("wind_speed_10m_max")
+                    .and_then(|x| x.as_array_mut()),
+            ) {
+                if idx < arr.len() {
+                    arr[idx] = json!(v);
+                }
             }
         }
         println!("Applied CWA weekly forecast for {} ({})", d.key, d.name);
@@ -393,19 +393,10 @@ fn main() {
     let pretty = serde_json::to_string_pretty(&result).expect("failed to serialize weather.json");
     fs::write(&weather_path, pretty).expect("failed to write weather.json");
 
-    for &(filename, url) in MAPS {
-        let dest = assets_dir.join(filename);
-        match download_file(&client, url, &dest) {
-            Ok(()) => println!("Downloaded {filename}"),
-            Err(e) => eprintln!("Failed to download {filename}: {e}"),
-        }
-    }
-
-    let radar_path = assets_dir.join("radar.png");
     for d in DISTRICTS {
         if let Some(city_val) = result["cities"].get(d.key) {
             let out_img = assets_dir.join(format!("kobo-{}.png", d.key));
-            match render::render_kobo_dashboard(d.name, &now_str, city_val, &radar_path, &out_img) {
+            match render::render_kobo_dashboard(d.name, &now_str, city_val, &out_img) {
                 Ok(()) => println!("Rendered Kobo dashboard: {}", out_img.display()),
                 Err(e) => eprintln!("Failed to render Kobo dashboard for {}: {e}", d.key),
             }

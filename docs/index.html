@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>桃園觀音・大園 未來七天天氣與雲圖 | Kobo & Mobile</title>
+  <title>桃園大園 未來七天天氣 | Kobo & Mobile</title>
   <style>
     :root {
       --bg: #f3f5f8;
@@ -46,11 +46,10 @@
     }
 
     .container {
-      max-width: 1040px;
+      max-width: 820px;
       margin: 0 auto;
     }
 
-    /* Header Bar */
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -90,7 +89,7 @@
       flex-wrap: wrap;
     }
 
-    select, button {
+    button {
       font-family: inherit;
       font-size: 14px;
       padding: 6px 12px;
@@ -101,7 +100,6 @@
       cursor: pointer;
     }
 
-    body.eink select,
     body.eink button {
       border: 2px solid #000000;
       font-weight: 700;
@@ -111,23 +109,6 @@
       background: var(--accent);
       color: #ffffff;
       border-color: var(--accent);
-    }
-
-    /* Layout Grid */
-    .grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .col-left {
-      flex: 1 1 380px;
-      min-width: 300px;
-    }
-
-    .col-right {
-      flex: 1.35 1 460px;
-      min-width: 300px;
     }
 
     .card {
@@ -150,7 +131,6 @@
       padding-bottom: 6px;
     }
 
-    /* Current Weather */
     .current-main {
       display: flex;
       align-items: center;
@@ -197,47 +177,6 @@
       margin-top: 2px;
     }
 
-    /* Cloud / Radar Map */
-    .map-tabs {
-      display: flex;
-      gap: 6px;
-    }
-
-    .map-tabs button {
-      padding: 4px 10px;
-      font-size: 13px;
-    }
-
-    .map-wrap {
-      width: 100%;
-      text-align: center;
-      background: #000000;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      overflow: hidden;
-    }
-
-    .map-wrap img {
-      display: block;
-      width: 100%;
-      height: auto;
-      max-height: 460px;
-      object-fit: contain;
-      margin: 0 auto;
-    }
-
-    body.eink .map-wrap img {
-      filter: contrast(1.25) saturate(1.3);
-    }
-
-    .map-note {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 6px;
-      text-align: right;
-    }
-
-    /* 7-Day Forecast */
     .forecast-list {
       width: 100%;
       border-collapse: collapse;
@@ -252,7 +191,7 @@
     }
 
     .forecast-row td {
-      padding: 9px 4px;
+      padding: 10px 4px;
       vertical-align: middle;
       font-size: 14px;
     }
@@ -367,112 +306,63 @@
   <div class="container">
     <div class="topbar">
       <div class="brand">
-        <h1 id="cityTitle">桃園觀音區天氣預報</h1>
+        <h1>桃園市大園區天氣預報</h1>
         <span id="updateTime" style="font-size: 12px; color: var(--muted);">載入中...</span>
       </div>
       <div class="controls">
-        <select id="citySelect" aria-label="選擇地區">
-          <option value="guanyin">桃園市 觀音區</option>
-          <option value="dayuan">桃園市 大園區</option>
-        </select>
         <button id="einkBtn" type="button">電子紙模式</button>
         <button id="refreshBtn" type="button">重新整理</button>
       </div>
     </div>
 
-    <div class="grid">
-      <div class="col-left">
-        <!-- 目前天氣 -->
-        <div class="card">
-          <div class="card-title">
-            <span>即時天氣與風場</span>
-            <span id="currentCondText" style="font-size: 14px; color: var(--accent);">--</span>
-          </div>
-          <div class="current-main">
-            <div>
-              <div class="current-temp" id="currentTemp">--°</div>
-              <div class="current-desc" id="currentFeel">體感 --°</div>
-            </div>
-            <div id="currentIcon" style="width: 64px; height: 64px;"></div>
-          </div>
-          <div class="current-stats">
-            <div class="stat-box">
-              <div class="stat-label">風向</div>
-              <div class="stat-val" id="currentWindDir">--</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">風速</div>
-              <div class="stat-val" id="currentWindSpeed">-- km/h</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">相對濕度</div>
-              <div class="stat-val" id="currentHumidity">--%</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 衛星雲圖 / 雷達回波圖 -->
-        <div class="card">
-          <div class="card-title">
-            <span>衛星雲圖 / 雷達回波</span>
-            <div class="map-tabs">
-              <button id="tabRadar" type="button" class="active">雷達回波</button>
-              <button id="tabSat" type="button">衛星雲圖</button>
-              <button id="tabIr" type="button">紅外線雲圖</button>
-            </div>
-          </div>
-          <div class="map-wrap">
-            <img id="cloudImg" src="" alt="氣象雲圖載入中">
-          </div>
-          <div class="map-note" id="mapSourceNote">圖資來源：交通部中央氣象署 (CWA)</div>
-        </div>
+    <div class="card">
+      <div class="card-title">
+        <span>即時天氣與風場</span>
+        <span id="currentCondText" style="font-size: 14px; color: var(--accent);">--</span>
       </div>
-
-      <div class="col-right">
-        <!-- 未來 7 天預報 -->
-        <div class="card">
-          <div class="card-title">
-            <span>未來七天天氣預報</span>
-            <span style="font-size: 12px; color: var(--muted);">含降雨機率、氣溫範圍、主風向與風速</span>
-          </div>
-          <table class="forecast-list">
-            <tbody id="forecastBody">
-              <tr><td colspan="5" style="text-align:center; padding: 20px;">正在載入未來七天資料...</td></tr>
-            </tbody>
-          </table>
+      <div class="current-main">
+        <div>
+          <div class="current-temp" id="currentTemp">--°</div>
+          <div class="current-desc" id="currentFeel">體感 --°</div>
+        </div>
+        <div id="currentIcon" style="width: 64px; height: 64px;"></div>
+      </div>
+      <div class="current-stats">
+        <div class="stat-box">
+          <div class="stat-label">風向</div>
+          <div class="stat-val" id="currentWindDir">--</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">風速</div>
+          <div class="stat-val" id="currentWindSpeed">-- km/h</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">相對濕度</div>
+          <div class="stat-val" id="currentHumidity">--%</div>
         </div>
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-title">
+        <span>未來七天天氣預報</span>
+        <span style="font-size: 12px; color: var(--muted);">含降雨機率、氣溫範圍、主風向與風速</span>
+      </div>
+      <table class="forecast-list">
+        <tbody id="forecastBody">
+          <tr><td colspan="5" style="text-align:center; padding: 20px;">正在載入未來七天資料...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="footer">
-      天氣數據來源：中央氣象署開放資料 (CWA) &amp; Open-Meteo ｜ 雲圖來源：中央氣象署 ｜ 適用 Kobo Clara Colour (?mode=eink) 與手機/iPad
+      天氣數據來源：中央氣象署開放資料 (CWA) &amp; Open-Meteo ｜ Kobo 專用圖片版：kobo.html
     </div>
   </div>
 
   <script>
     (function () {
-      var CITIES = {
-        guanyin: { name: "桃園觀音區", lat: 25.0365, lon: 121.0822 },
-        dayuan: { name: "桃園大園區", lat: 25.0644, lon: 121.2022 }
-      };
-
-      var MAP_URLS = {
-        radar: {
-          local: "./assets/radar.png",
-          remote: "https://www.cwa.gov.tw/Data/radar/CV1_TW_1000.png"
-        },
-        sat: {
-          local: "./assets/satellite.jpg",
-          remote: "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/O-B0032-001.jpg"
-        },
-        ir: {
-          local: "./assets/satellite_ir.jpg",
-          remote: "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/O-B0032-003.jpg"
-        }
-      };
-
-      var currentMapType = "radar";
-      var cachedAllData = null;
+      var CITY = { name: "桃園大園區", lat: 25.0644, lon: 121.2022 };
 
       function getQueryParam(name) {
         var search = window.location.search.substring(1);
@@ -486,7 +376,6 @@
         return "";
       }
 
-      // Auto enable e-ink mode if ?mode=eink or Kobo User-Agent
       var ua = navigator.userAgent || "";
       if (getQueryParam("mode") === "eink" || ua.indexOf("Kobo") !== -1) {
         document.body.className = "eink";
@@ -534,7 +423,6 @@
       }
 
       function getWindArrowSvg(deg) {
-        // Meteorological wind direction is where wind blows FROM; arrow points where it blows TO (deg + 180)
         var rot = (deg + 180) % 360;
         return '<svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align: middle; transform: rotate(' + rot + 'deg); -webkit-transform: rotate(' + rot + 'deg);">' +
                '<path d="M12 2L19 21L12 17L5 21L12 2Z" fill="currentColor"/></svg>';
@@ -548,10 +436,7 @@
         return { main: label, sub: parts[1] + "/" + parts[2] };
       }
 
-      function renderCityWeather(cityKey, data) {
-        var city = CITIES[cityKey];
-        document.getElementById("cityTitle").innerHTML = city.name + "天氣預報";
-
+      function renderWeather(data) {
         var cur = data.current;
         document.getElementById("currentTemp").innerHTML = Math.round(cur.temperature_2m) + "°";
         document.getElementById("currentFeel").innerHTML = "體感 " + Math.round(cur.apparent_temperature) + "°";
@@ -601,27 +486,8 @@
         document.getElementById("forecastBody").innerHTML = rowsHtml;
       }
 
-      function loadMapImage(type) {
-        currentMapType = type;
-        document.getElementById("tabRadar").className = (type === "radar") ? "active" : "";
-        document.getElementById("tabSat").className = (type === "sat") ? "active" : "";
-        document.getElementById("tabIr").className = (type === "ir") ? "active" : "";
-
-        var img = document.getElementById("cloudImg");
-        var urls = MAP_URLS[type];
-        var ts = new Date().getTime();
-
-        img.onerror = function () {
-          // Fallback to direct CWA URL if local GitHub Actions asset doesn't exist yet
-          img.onerror = null;
-          img.src = urls.remote + "?t=" + ts;
-        };
-        img.src = urls.local + "?t=" + ts;
-      }
-
-      function fetchLiveCity(cityKey) {
-        var city = CITIES[cityKey];
-        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + city.lat + "&longitude=" + city.lon +
+      function fetchLive() {
+        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + CITY.lat + "&longitude=" + CITY.lon +
           "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m" +
           "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant" +
           "&timezone=Asia%2FTaipei&forecast_days=7";
@@ -634,19 +500,13 @@
             var now = new Date();
             document.getElementById("updateTime").innerHTML = "即時更新 " +
               ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
-            renderCityWeather(cityKey, data);
+            renderWeather(data);
           }
         };
         xhr.send();
       }
 
-      function loadWeather(cityKey, forceLive) {
-        if (!forceLive && cachedAllData && cachedAllData.cities && cachedAllData.cities[cityKey]) {
-          document.getElementById("updateTime").innerHTML = "更新於 " + cachedAllData.updated_at;
-          renderCityWeather(cityKey, cachedAllData.cities[cityKey]);
-          return;
-        }
-
+      function loadWeather(forceLive) {
         if (!forceLive) {
           var xhr = new XMLHttpRequest();
           xhr.open("GET", "./data/weather.json?t=" + new Date().getTime(), true);
@@ -655,39 +515,27 @@
               if (xhr.status === 200) {
                 try {
                   var json = JSON.parse(xhr.responseText);
-                  if (json && json.cities && json.cities[cityKey]) {
-                    cachedAllData = json;
+                  if (json && json.cities && json.cities.dayuan) {
                     document.getElementById("updateTime").innerHTML = "更新於 " + json.updated_at;
-                    renderCityWeather(cityKey, json.cities[cityKey]);
+                    renderWeather(json.cities.dayuan);
                     return;
                   }
                 } catch (e) {}
               }
-              fetchLiveCity(cityKey);
+              fetchLive();
             }
           };
           xhr.send();
         } else {
-          fetchLiveCity(cityKey);
+          fetchLive();
         }
       }
 
-      document.getElementById("citySelect").onchange = function () {
-        loadWeather(this.value, false);
-      };
-
       document.getElementById("refreshBtn").onclick = function () {
-        var cityKey = document.getElementById("citySelect").value;
-        loadWeather(cityKey, true);
-        loadMapImage(currentMapType);
+        loadWeather(true);
       };
 
-      document.getElementById("tabRadar").onclick = function () { loadMapImage("radar"); };
-      document.getElementById("tabSat").onclick = function () { loadMapImage("sat"); };
-      document.getElementById("tabIr").onclick = function () { loadMapImage("ir"); };
-
-      loadWeather("guanyin", false);
-      loadMapImage("radar");
+      loadWeather(false);
     })();
   </script>
 </body>
