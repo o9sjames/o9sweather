@@ -1,10 +1,9 @@
-# 將此檔案複製到 Kobo 的 .adds/nm/weather（無副檔名）
-# 並將 update_screensaver.sh 複製到 Kobo 的 .adds/weather/update_screensaver.sh
+# 只需要將這一個檔案複製到 Kobo 的 .adds/nm/weather（無副檔名）
 
 # 1. 看書 / 主畫面彈窗直接瀏覽（大園區）
 menu_item :main   :大園天氣(瀏覽) :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html
 menu_item :reader :大園天氣(瀏覽) :nickel_browser :modal:https://o9sjames.github.io/o9sweather/kobo.html
 
-# 2. 一鍵更新「鎖定／休眠畫面」圖片（顯示執行結果，並寫入 .adds/weather/update.log）
-menu_item :main   :更新鎖定圖(大園) :cmd_output :5000 :/bin/sh /mnt/onboard/.adds/weather/update_screensaver.sh
-menu_item :reader :更新鎖定圖(大園) :cmd_output :5000 :/bin/sh /mnt/onboard/.adds/weather/update_screensaver.sh
+# 2. 一鍵更新「鎖定／休眠畫面」圖片（免額外腳本，直接下載到 .kobo/screensaver/weather.png）
+menu_item :main   :更新鎖定圖(大園) :cmd_output :5000 :mkdir -p /mnt/onboard/.kobo/screensaver && (curl -fsSLk -o /mnt/onboard/.kobo/screensaver/weather.png https://o9sjames.github.io/o9sweather/assets/kobo-dayuan.png || wget -q -O /mnt/onboard/.kobo/screensaver/weather.png https://o9sjames.github.io/o9sweather/assets/kobo-dayuan.png) && echo "更新成功！" || echo "更新失敗，請確認已連上 Wi-Fi"
+menu_item :reader :更新鎖定圖(大園) :cmd_output :5000 :mkdir -p /mnt/onboard/.kobo/screensaver && (curl -fsSLk -o /mnt/onboard/.kobo/screensaver/weather.png https://o9sjames.github.io/o9sweather/assets/kobo-dayuan.png || wget -q -O /mnt/onboard/.kobo/screensaver/weather.png https://o9sjames.github.io/o9sweather/assets/kobo-dayuan.png) && echo "更新成功！" || echo "更新失敗，請確認已連上 Wi-Fi"
