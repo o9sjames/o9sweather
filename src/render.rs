@@ -2,7 +2,8 @@ use ab_glyph::{FontVec, PxScale};
 use chrono::NaiveDate;
 use image::{Rgb, RgbImage};
 use imageproc::drawing::{
-    draw_filled_rect_mut, draw_hollow_rect_mut, draw_polygon_mut, draw_text_mut,
+    draw_filled_circle_mut, draw_filled_rect_mut, draw_hollow_rect_mut, draw_line_segment_mut,
+    draw_polygon_mut, draw_text_mut,
 };
 use imageproc::point::Point;
 use imageproc::rect::Rect;
@@ -101,6 +102,42 @@ fn draw_wind_arrow(img: &mut RgbImage, cx: i32, cy: i32, deg: f64, radius: f64, 
     draw_polygon_mut(img, &pts, color);
 }
 
+fn draw_sunrise_sunset_icon(img: &mut RgbImage, cx: i32, cy: i32) {
+    // Warm sun circle above horizon
+    let sun_color = Rgb([245, 158, 11]);
+    draw_filled_circle_mut(img, (cx, cy), 34, sun_color);
+
+    // Mask bottom half below horizon with white so it forms a rising/setting sun
+    draw_filled_rect_mut(
+        img,
+        Rect::at(cx - 56, cy + 8).of_size(112, 42),
+        WHITE,
+    );
+
+    // Sun rays
+    let rays = [
+        (0.0_f32, -46.0_f32, 0.0_f32, -60.0_f32),
+        (-34.0, -34.0, -44.0, -44.0),
+        (34.0, -34.0, 44.0, -44.0),
+        (-48.0, -6.0, -62.0, -6.0),
+        (48.0, -6.0, 62.0, -6.0),
+    ];
+    for (x1, y1, x2, y2) in rays {
+        for offset in [-1.0_f32, 0.0, 1.0] {
+            draw_line_segment_mut(
+                img,
+                (cx as f32 + x1 + offset, cy as f32 + y1),
+                (cx as f32 + x2 + offset, cy as f32 + y2),
+                ORANGE,
+            );
+        }
+    }
+
+    // Horizon line & subtle sea/ground wave line
+    draw_filled_rect_mut(img, Rect::at(cx - 64, cy + 8).of_size(128, 4), BLACK);
+    draw_filled_rect_mut(img, Rect::at(cx - 42, cy + 20).of_size(84, 3), BLUE);
+}
+
 fn draw_border_box(img: &mut RgbImage, x: i32, y: i32, w: u32, h: u32) {
     draw_hollow_rect_mut(img, Rect::at(x, y).of_size(w, h), BLACK);
     draw_hollow_rect_mut(img, Rect::at(x + 1, y + 1).of_size(w - 2, h - 2), BLACK);
@@ -144,8 +181,8 @@ pub fn render_kobo_dashboard(
         &mut img,
         BLACK,
         margin + 28,
-        48,
-        PxScale::from(52.0),
+        46,
+        PxScale::from(50.0),
         &font,
         &format!("桃園市 {}", district_name),
     );
@@ -153,8 +190,8 @@ pub fn render_kobo_dashboard(
         &mut img,
         DARK_GRAY,
         margin + 28,
-        112,
-        PxScale::from(26.0),
+        106,
+        PxScale::from(24.0),
         &font,
         &format!("更新時間：{}", updated_at),
     );
@@ -179,53 +216,66 @@ pub fn render_kobo_dashboard(
         .and_then(|s| s.get(11..16))
         .unwrap_or("--:--");
 
+    // Current temp + condition + wind (left side)
+    draw_text_mut(
+        &mut img,
+        BLACK,
+        margin + 26,
+        148,
+        PxScale::from(106.0),
+        &font,
+        &format!("{}°", temp),
+    );
     draw_text_mut(
         &mut img,
         cond_color,
-        margin + 28,
-        162,
-        PxScale::from(38.0),
+        margin + 210,
+        158,
+        PxScale::from(36.0),
         &font,
         cond_txt,
     );
     draw_text_mut(
         &mut img,
         BLACK,
-        margin + 28,
-        218,
-        PxScale::from(30.0),
+        margin + 210,
+        210,
+        PxScale::from(28.0),
         &font,
-        &format!("體感 {}°  ｜  相對濕度 {}%", feel, hum),
+        &format!("體感 {}°  ｜  濕度 {}%", feel, hum),
     );
-    draw_text_mut(
-        &mut img,
-        ORANGE,
-        margin + 28,
-        266,
-        PxScale::from(30.0),
-        &font,
-        &format!("日出 {}  ｜  日沒 {}", sunrise, sunset),
-    );
-
-    // Current temperature & wind on right side
-    draw_text_mut(
-        &mut img,
-        BLACK,
-        720,
-        48,
-        PxScale::from(132.0),
-        &font,
-        &format!("{}°", temp),
-    );
-    draw_wind_arrow(&mut img, 740, 258, wdir, 20.0, BLUE);
+    draw_wind_arrow(&mut img, margin + 46, 286, wdir, 18.0, BLUE);
     draw_text_mut(
         &mut img,
         BLUE,
-        776,
-        238,
-        PxScale::from(36.0),
+        margin + 78,
+        268,
+        PxScale::from(34.0),
         &font,
         &format!("{} {} km/h", deg_to_compass(wdir), wspd),
+    );
+
+    // Vertical divider & Sunrise/Sunset illustration + times on the right side
+    let div_x = 718;
+    draw_filled_rect_mut(&mut img, Rect::at(div_x, 52).of_size(2, 254), LIGHT_GRAY);
+    draw_sunrise_sunset_icon(&mut img, 876, 134);
+    draw_text_mut(
+        &mut img,
+        ORANGE,
+        782,
+        196,
+        PxScale::from(34.0),
+        &font,
+        &format!("日出  {}", sunrise),
+    );
+    draw_text_mut(
+        &mut img,
+        RED,
+        782,
+        248,
+        PxScale::from(34.0),
+        &font,
+        &format!("日沒  {}", sunset),
     );
 
     // 2. 7-Day Forecast Card (y: 356..1420)
