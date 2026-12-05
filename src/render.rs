@@ -2,7 +2,7 @@ use ab_glyph::{FontVec, PxScale};
 use chrono::NaiveDate;
 use image::{imageops, DynamicImage, Rgb, RgbImage};
 use imageproc::drawing::{
-    draw_filled_polygon_mut, draw_filled_rect_mut, draw_hollow_rect_mut, draw_text_mut,
+    draw_filled_rect_mut, draw_hollow_rect_mut, draw_polygon_mut, draw_text_mut,
 };
 use imageproc::point::Point;
 use imageproc::rect::Rect;
@@ -98,7 +98,7 @@ fn draw_wind_arrow(img: &mut RgbImage, cx: i32, cy: i32, deg: f64, radius: f64, 
         rot(0.0, radius * 0.35),
         rot(-radius * 0.65, radius * 0.8),
     ];
-    draw_filled_polygon_mut(img, &pts, color);
+    draw_polygon_mut(img, &pts, color);
 }
 
 fn draw_border_box(img: &mut RgbImage, x: i32, y: i32, w: u32, h: u32) {
