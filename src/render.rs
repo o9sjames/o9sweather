@@ -16,8 +16,8 @@ const HEIGHT: u32 = 1448;
 
 const WHITE: Rgb<u8> = Rgb([255, 255, 255]);
 const BLACK: Rgb<u8> = Rgb([0, 0, 0]);
-const DARK_GRAY: Rgb<u8> = Rgb([55, 65, 81]);
-const LIGHT_GRAY: Rgb<u8> = Rgb([220, 220, 220]);
+const DARK_GRAY: Rgb<u8> = Rgb([45, 55, 72]);
+const LIGHT_GRAY: Rgb<u8> = Rgb([210, 210, 210]);
 const BLUE: Rgb<u8> = Rgb([0, 68, 204]);
 const RED: Rgb<u8> = Rgb([204, 34, 0]);
 const ORANGE: Rgb<u8> = Rgb([234, 88, 12]);
@@ -25,6 +25,7 @@ const GREEN: Rgb<u8> = Rgb([22, 128, 61]);
 
 fn find_cjk_font_recursive(dir: &Path) -> Option<PathBuf> {
     let entries = fs::read_dir(dir).ok()?;
+    let mut fallback: Option<PathBuf> = None;
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -36,20 +37,25 @@ fn find_cjk_font_recursive(dir: &Path) -> Option<PathBuf> {
             if (lower.ends_with(".ttc") || lower.ends_with(".ttf") || lower.ends_with(".otf"))
                 && (lower.contains("notosanscjk") || lower.contains("zenhei"))
             {
-                return Some(path);
+                if lower.contains("bold") {
+                    return Some(path);
+                }
+                fallback = Some(path);
             }
         }
     }
-    None
+    fallback
 }
 
 fn load_font() -> Result<FontVec, String> {
     let candidates = [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "C:\\Windows\\Fonts\\msjhbd.ttc",
         "C:\\Windows\\Fonts\\msjh.ttc",
-        "C:\\Windows\\Fonts\\mingliu.ttc",
     ];
     for p in candidates {
         let path = Path::new(p);
@@ -65,13 +71,13 @@ fn load_font() -> Result<FontVec, String> {
     Err("No CJK font found on system".to_string())
 }
 
-fn weather_code_to_text(code: i64) -> (&'static str, Rgb<u8>) {
+fn weather_code_to_short(code: i64) -> (&'static str, Rgb<u8>) {
     match code {
         0 => ("晴朗", ORANGE),
-        1 | 2 => ("多雲時晴", DARK_GRAY),
+        1 | 2 => ("多雲", DARK_GRAY),
         3 => ("陰天", DARK_GRAY),
         45 | 48 => ("有霧", DARK_GRAY),
-        51..=57 => ("毛毛雨", BLUE),
+        51..=57 => ("小雨", BLUE),
         61..=67 => ("有雨", BLUE),
         80..=82 => ("陣雨", BLUE),
         95..=99 => ("雷雨", RED),
@@ -79,14 +85,13 @@ fn weather_code_to_text(code: i64) -> (&'static str, Rgb<u8>) {
     }
 }
 
-fn deg_to_compass(deg: f64) -> &'static str {
-    let dirs = ["北風", "東北風", "東風", "東南風", "南風", "西南風", "西風", "西北風"];
+fn deg_to_short_compass(deg: f64) -> &'static str {
+    let dirs = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
     let idx = (((deg % 360.0) + 360.0) % 360.0 / 45.0).round() as usize % 8;
     dirs[idx]
 }
 
 fn draw_wind_arrow(img: &mut RgbImage, cx: i32, cy: i32, deg: f64, radius: f64, color: Rgb<u8>) {
-    // Meteorological wind direction is where wind blows FROM; arrow points where it blows TO (deg + 180)
     let rad = (deg + 180.0).to_radians();
     let rot = |dx: f64, dy: f64| -> Point<i32> {
         let rx = dx * rad.cos() - dy * rad.sin();
@@ -110,34 +115,34 @@ fn draw_garmin_sun_widget(
     sunrise: &str,
     sunset: &str,
 ) {
-    // 1. Shallow curved horizon arc (like Garmin Instinct watch face)
-    let half_w = 124i32;
+    // 1. Wide shallow curved horizon arc
+    let half_w = 148i32;
     let mut prev: Option<(f32, f32)> = None;
     for dx in (-half_w..=half_w).step_by(4) {
         let norm = (dx as f32) / (half_w as f32);
-        let y = (arc_y as f32) + 20.0 * norm * norm;
+        let y = (arc_y as f32) + 26.0 * norm * norm;
         let x = (cx + dx) as f32;
         if let Some((px, py)) = prev {
-            for t in [-1.0_f32, 0.0, 1.0] {
+            for t in [-2.0_f32, -1.0, 0.0, 1.0, 2.0] {
                 draw_line_segment_mut(img, (px, py + t), (x, y + t), BLACK);
             }
         }
         prev = Some((x, y));
     }
 
-    // 2. Sun with rays peeking behind a crisp cloud sitting on the arc
-    let sun_cx = cx - 22;
-    let sun_cy = arc_y - 34;
+    // 2. Sun with rays peeking behind cloud
+    let sun_cx = cx - 32;
+    let sun_cy = arc_y - 48;
     let sun_color = Rgb([245, 158, 11]);
-    draw_filled_circle_mut(img, (sun_cx, sun_cy), 16, sun_color);
+    draw_filled_circle_mut(img, (sun_cx, sun_cy), 24, sun_color);
     let rays = [
-        (0.0_f32, -22.0_f32, 0.0_f32, -30.0_f32),
-        (-16.0, -16.0, -22.0, -22.0),
-        (16.0, -16.0, 22.0, -22.0),
-        (-22.0, 0.0, -30.0, 0.0),
+        (0.0_f32, -32.0_f32, 0.0_f32, -44.0_f32),
+        (-24.0, -24.0, -34.0, -34.0),
+        (24.0, -24.0, 34.0, -34.0),
+        (-32.0, 0.0, -44.0, 0.0),
     ];
     for (x1, y1, x2, y2) in rays {
-        for off in [-1.0_f32, 0.0, 1.0] {
+        for off in [-1.5_f32, 0.0, 1.5] {
             draw_line_segment_mut(
                 img,
                 (sun_cx as f32 + x1 + off, sun_cy as f32 + y1),
@@ -147,45 +152,43 @@ fn draw_garmin_sun_widget(
         }
     }
 
-    // Cloud foreground (white fill + black outline)
-    let cl_y = arc_y - 18;
+    // Cloud foreground
+    let cl_y = arc_y - 24;
     let puffs = [
-        (cx - 12, cl_y - 2, 16),
-        (cx + 8, cl_y - 6, 20),
-        (cx + 28, cl_y + 2, 14),
+        (cx - 18, cl_y - 4, 24),
+        (cx + 12, cl_y - 10, 30),
+        (cx + 42, cl_y + 4, 20),
     ];
     for &(px, py, r) in &puffs {
-        draw_filled_circle_mut(img, (px, py), r + 3, BLACK);
+        draw_filled_circle_mut(img, (px, py), r + 4, BLACK);
     }
-    draw_filled_rect_mut(img, Rect::at(cx - 28, cl_y - 2).of_size(70, 21), BLACK);
+    draw_filled_rect_mut(img, Rect::at(cx - 42, cl_y - 4).of_size(104, 30), BLACK);
     for &(px, py, r) in &puffs {
         draw_filled_circle_mut(img, (px, py), r, WHITE);
     }
-    draw_filled_rect_mut(img, Rect::at(cx - 25, cl_y).of_size(64, 16), WHITE);
-    draw_hollow_circle_mut(img, (cx - 12, cl_y - 2), 16, BLACK);
+    draw_filled_rect_mut(img, Rect::at(cx - 38, cl_y).of_size(96, 24), WHITE);
+    draw_hollow_circle_mut(img, (cx - 18, cl_y - 4), 24, BLACK);
 
-    // 3. Garmin-style chamfered/pill bar below arc:  06:28 | 17:09
-    let bar_w = 248u32;
-    let bar_h = 50u32;
+    // 3. Large Garmin-style pill bar below arc: 06:25 | 17:05
+    let bar_w = 336u32;
+    let bar_h = 80u32;
     let bar_x = cx - (bar_w as i32) / 2;
-    let bar_y = arc_y + 38;
+    let bar_y = arc_y + 44;
 
     draw_filled_rect_mut(img, Rect::at(bar_x, bar_y).of_size(bar_w, bar_h), BLACK);
     draw_filled_rect_mut(
         img,
-        Rect::at(bar_x + 3, bar_y + 3).of_size(bar_w - 6, bar_h - 6),
+        Rect::at(bar_x + 4, bar_y + 4).of_size(bar_w - 8, bar_h - 8),
         WHITE,
     );
-    // Center vertical divider
-    draw_filled_rect_mut(img, Rect::at(cx - 1, bar_y + 6).of_size(3, bar_h - 12), BLACK);
+    draw_filled_rect_mut(img, Rect::at(cx - 2, bar_y + 10).of_size(4, bar_h - 20), BLACK);
 
-    // Sunrise & Sunset times inside the pill
     draw_text_mut(
         img,
         ORANGE,
         bar_x + 18,
-        bar_y + 10,
-        PxScale::from(30.0),
+        bar_y + 15,
+        PxScale::from(50.0),
         font,
         sunrise,
     );
@@ -193,41 +196,46 @@ fn draw_garmin_sun_widget(
         img,
         RED,
         cx + 18,
-        bar_y + 10,
-        PxScale::from(30.0),
+        bar_y + 15,
+        PxScale::from(50.0),
         font,
         sunset,
     );
 
-    // Subtle labels below the pill
     draw_text_mut(
         img,
         DARK_GRAY,
-        bar_x + 34,
-        bar_y + 56,
-        PxScale::from(22.0),
+        bar_x + 48,
+        bar_y + 88,
+        PxScale::from(34.0),
         font,
         "日出",
     );
     draw_text_mut(
         img,
         DARK_GRAY,
-        cx + 38,
-        bar_y + 56,
-        PxScale::from(22.0),
+        cx + 52,
+        bar_y + 88,
+        PxScale::from(34.0),
         font,
         "日沒",
     );
 }
 
 fn draw_border_box(img: &mut RgbImage, x: i32, y: i32, w: u32, h: u32) {
-    draw_hollow_rect_mut(img, Rect::at(x, y).of_size(w, h), BLACK);
-    draw_hollow_rect_mut(img, Rect::at(x + 1, y + 1).of_size(w - 2, h - 2), BLACK);
+    for t in 0..3 {
+        draw_hollow_rect_mut(
+            img,
+            Rect::at(x + t, y + t).of_size(w - (t as u32) * 2, h - (t as u32) * 2),
+            BLACK,
+        );
+    }
 }
 
-fn format_day_label(date_str: &str, idx: usize) -> String {
+fn format_day_parts(date_str: &str, idx: usize) -> (String, String) {
+    let md = date_str.get(5..).unwrap_or(date_str).replace('-', "/");
     if idx == 0 {
-        return format!("今天 ({})", &date_str[5..].replace('-', "/"));
+        return ("今天".to_string(), md);
     }
     if let Ok(d) = NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
         let w = match d.format("%u").to_string().as_str() {
@@ -240,9 +248,9 @@ fn format_day_label(date_str: &str, idx: usize) -> String {
             "7" => "週日",
             _ => "",
         };
-        return format!("{} ({})", w, &date_str[5..].replace('-', "/"));
+        return (w.to_string(), md);
     }
-    date_str.to_string()
+    (date_str.to_string(), String::new())
 }
 
 pub fn render_kobo_dashboard(
@@ -254,28 +262,29 @@ pub fn render_kobo_dashboard(
     let font = load_font()?;
     let mut img = RgbImage::from_pixel(WIDTH, HEIGHT, WHITE);
 
-    let margin = 28i32;
+    let margin = 16i32;
     let inner_w = WIDTH - (margin as u32) * 2;
 
-    // 1. Header & Current Weather Card (y: 28..330)
-    draw_border_box(&mut img, margin, 28, inner_w, 302);
+    // 1. Header & Current Weather Card (y: 16..420)
+    draw_border_box(&mut img, margin, 16, inner_w, 404);
     draw_text_mut(
         &mut img,
         BLACK,
-        margin + 28,
-        46,
-        PxScale::from(50.0),
+        margin + 20,
+        30,
+        PxScale::from(68.0),
         &font,
-        &format!("桃園市 {}", district_name),
+        &format!("桃園 {}", district_name),
     );
+    let short_upd = updated_at.get(5..).unwrap_or(updated_at);
     draw_text_mut(
         &mut img,
         DARK_GRAY,
-        margin + 28,
+        margin + 24,
         106,
-        PxScale::from(24.0),
+        PxScale::from(34.0),
         &font,
-        &format!("更新時間：{}", updated_at),
+        &format!("更新 {}", short_upd),
     );
 
     let cur = &city_data["current"];
@@ -285,7 +294,7 @@ pub fn render_kobo_dashboard(
     let wdir = cur["wind_direction_10m"].as_f64().unwrap_or(0.0);
     let wspd = cur["wind_speed_10m"].as_f64().unwrap_or(0.0).round() as i32;
     let wcode = cur["weather_code"].as_i64().unwrap_or(2);
-    let (cond_txt, cond_color) = weather_code_to_text(wcode);
+    let (cond_txt, cond_color) = weather_code_to_short(wcode);
 
     let sunrise = city_data["daily"]["sunrise"]
         .get(0)
@@ -298,66 +307,74 @@ pub fn render_kobo_dashboard(
         .and_then(|s| s.get(11..16))
         .unwrap_or("--:--");
 
-    // Current temp + condition + wind (left side)
+    // Huge current temperature + condition + wind (left side)
     draw_text_mut(
         &mut img,
         BLACK,
-        margin + 26,
+        margin + 18,
         148,
-        PxScale::from(106.0),
+        PxScale::from(166.0),
         &font,
         &format!("{}°", temp),
     );
     draw_text_mut(
         &mut img,
         cond_color,
-        margin + 210,
-        158,
-        PxScale::from(36.0),
+        margin + 290,
+        166,
+        PxScale::from(58.0),
         &font,
         cond_txt,
     );
     draw_text_mut(
         &mut img,
         BLACK,
-        margin + 210,
-        210,
-        PxScale::from(28.0),
+        margin + 290,
+        236,
+        PxScale::from(38.0),
         &font,
-        &format!("體感 {}°  ｜  濕度 {}%", feel, hum),
+        &format!("體感{}° 濕度{}%", feel, hum),
     );
-    draw_wind_arrow(&mut img, margin + 46, 286, wdir, 18.0, BLUE);
+    draw_wind_arrow(&mut img, margin + 44, 360, wdir, 22.0, BLUE);
     draw_text_mut(
         &mut img,
         BLUE,
-        margin + 78,
-        268,
-        PxScale::from(34.0),
+        margin + 80,
+        336,
+        PxScale::from(48.0),
         &font,
-        &format!("{} {} km/h", deg_to_compass(wdir), wspd),
+        &format!("{}風 {} km/h", deg_to_short_compass(wdir), wspd),
     );
 
-    // Vertical divider & Garmin-style Sunrise/Sunset widget on the right side
-    let div_x = 718;
-    draw_filled_rect_mut(&mut img, Rect::at(div_x, 52).of_size(2, 254), LIGHT_GRAY);
-    draw_garmin_sun_widget(&mut img, 876, 158, &font, sunrise, sunset);
+    // Vertical divider & Garmin-style Sunrise/Sunset widget on right side
+    draw_filled_rect_mut(&mut img, Rect::at(676, 36).of_size(3, 364), LIGHT_GRAY);
+    draw_garmin_sun_widget(&mut img, 864, 168, &font, sunrise, sunset);
 
-    // 2. 7-Day Forecast Card (y: 356..1420)
-    let fc_y = 356i32;
-    let fc_h = 1064u32;
+    // 2. 7-Day Forecast Card (y: 436..1432)
+    let fc_y = 436i32;
+    let fc_h = 996u32;
     draw_border_box(&mut img, margin, fc_y, inner_w, fc_h);
     draw_text_mut(
         &mut img,
         BLACK,
-        margin + 28,
-        fc_y + 22,
-        PxScale::from(36.0),
+        margin + 20,
+        fc_y + 14,
+        PxScale::from(48.0),
         &font,
-        "未來七天天氣預報（降雨機率・氣溫・風向風速）",
+        "未來七天預報",
+    );
+    draw_text_mut(
+        &mut img,
+        DARK_GRAY,
+        696,
+        fc_y + 26,
+        PxScale::from(32.0),
+        &font,
+        "降雨 / 氣溫 / 風向",
     );
     draw_filled_rect_mut(
         &mut img,
-        Rect::at(margin + 20, fc_y + 74).of_size(inner_w - 40, 3),
+        Rect::at(margin + 16, fc_y + 74).of_size(inner_w - 32, 3),
         BLACK,
     );
 
@@ -391,40 +408,43 @@ pub fn render_kobo_dashboard(
     }
     let span = (g_max - g_min).max(1.0);
 
-    let row_start_y = fc_y + 92;
-    let row_h = 136i32;
+    let row_start_y = fc_y + 88;
+    let row_h = 128i32;
 
     for i in 0..dates.len().min(7) {
         let ry = row_start_y + (i as i32) * row_h;
         if i > 0 {
             draw_filled_rect_mut(
                 &mut img,
-                Rect::at(margin + 24, ry - 8).of_size(inner_w - 48, 2),
+                Rect::at(margin + 18, ry - 4).of_size(inner_w - 36, 2),
                 LIGHT_GRAY,
             );
         }
 
         let date_str = dates[i].as_str().unwrap_or("");
-        let day_lbl = format_day_label(date_str, i);
+        let (day_main, day_sub) = format_day_parts(date_str, i);
         let d_code = codes.get(i).and_then(|x| x.as_i64()).unwrap_or(2);
-        let (d_cond, d_color) = weather_code_to_text(d_code);
+        let (d_cond, d_color) = weather_code_to_short(d_code);
         let d_pop = pops.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0).round() as i32;
         let t_min = min_ts.get(i).and_then(|x| x.as_f64()).unwrap_or(20.0);
         let t_max = max_ts.get(i).and_then(|x| x.as_f64()).unwrap_or(25.0);
         let d_wdir = wdirs.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0);
         let d_wspd = wspds.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0).round() as i32;
 
-        // Date
-        draw_text_mut(&mut img, BLACK, margin + 26, ry + 42, PxScale::from(34.0), &font, &day_lbl);
+        // Date (2 stacked big lines)
+        draw_text_mut(&mut img, BLACK, margin + 18, ry + 18, PxScale::from(50.0), &font, &day_main);
+        draw_text_mut(&mut img, DARK_GRAY, margin + 22, ry + 76, PxScale::from(34.0), &font, &day_sub);
+
         // Condition
-        draw_text_mut(&mut img, d_color, margin + 265, ry + 42, PxScale::from(34.0), &font, d_cond);
+        draw_text_mut(&mut img, d_color, 198, ry + 38, PxScale::from(48.0), &font, d_cond);
+
         // Rain %
         draw_text_mut(
             &mut img,
             BLUE,
-            margin + 415,
-            ry + 42,
-            PxScale::from(32.0),
+            345,
+            ry + 38,
+            PxScale::from(48.0),
             &font,
             &format!("{}%", d_pop),
         );
@@ -433,48 +453,48 @@ pub fn render_kobo_dashboard(
         draw_text_mut(
             &mut img,
             BLUE,
-            margin + 505,
-            ry + 42,
-            PxScale::from(32.0),
+            468,
+            ry + 38,
+            PxScale::from(48.0),
             &font,
             &format!("{}°", t_min.round() as i32),
         );
 
-        let bar_x = margin + 575;
-        let bar_w = 150.0_f64;
+        let bar_x = 562;
+        let bar_w = 100.0_f64;
         draw_filled_rect_mut(
             &mut img,
-            Rect::at(bar_x, ry + 52).of_size(bar_w as u32, 18),
+            Rect::at(bar_x, ry + 52).of_size(bar_w as u32, 24),
             LIGHT_GRAY,
         );
         let left_px = (((t_min - g_min) / span) * bar_w).round() as i32;
-        let fill_w = ((((t_max - t_min) / span) * bar_w).round() as u32).max(18);
+        let fill_w = ((((t_max - t_min) / span) * bar_w).round() as u32).max(20);
         draw_filled_rect_mut(
             &mut img,
-            Rect::at(bar_x + left_px, ry + 52).of_size(fill_w, 18),
+            Rect::at(bar_x + left_px, ry + 52).of_size(fill_w, 24),
             RED,
         );
 
         draw_text_mut(
             &mut img,
             RED,
-            margin + 740,
-            ry + 42,
-            PxScale::from(32.0),
+            676,
+            ry + 38,
+            PxScale::from(48.0),
             &font,
             &format!("{}°", t_max.round() as i32),
         );
 
         // Wind Arrow + Compass + Speed
-        draw_wind_arrow(&mut img, margin + 825, ry + 60, d_wdir, 14.0, GREEN);
+        draw_wind_arrow(&mut img, 800, ry + 62, d_wdir, 18.0, GREEN);
         draw_text_mut(
             &mut img,
             BLACK,
-            margin + 850,
-            ry + 42,
-            PxScale::from(30.0),
+            828,
+            ry + 40,
+            PxScale::from(44.0),
             &font,
-            &format!("{} {}", deg_to_compass(d_wdir), d_wspd),
+            &format!("{} {}", deg_to_short_compass(d_wdir), d_wspd),
         );
     }
 
