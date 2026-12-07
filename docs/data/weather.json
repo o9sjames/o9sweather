@@ -2,14 +2,14 @@
   "cities": {
     "dayuan": {
       "current": {
-        "apparent_temperature": 29.4,
+        "apparent_temperature": 28.1,
         "interval": 900,
-        "relative_humidity_2m": 89.0,
-        "temperature_2m": 25.7,
-        "time": "2026-12-07T18:15",
+        "relative_humidity_2m": 93.0,
+        "temperature_2m": 24.8,
+        "time": "2026-12-07T22:15",
         "weather_code": 3,
-        "wind_direction_10m": 190.0,
-        "wind_speed_10m": 2.9
+        "wind_direction_10m": 220.0,
+        "wind_speed_10m": 5.8
       },
       "current_units": {
         "apparent_temperature": "°C",
@@ -27,9 +27,9 @@
           40.0,
           80.0,
           90.0,
-          67,
-          57,
-          63
+          61,
+          59,
+          50
         ],
         "sunrise": [
           "2026-12-07T06:27",
@@ -78,10 +78,10 @@
         ],
         "weather_code": [
           3,
+          55,
           53,
+          55,
           53,
-          53,
-          61,
           53,
           51
         ],
@@ -116,7 +116,7 @@
         "wind_speed_10m_max": "km/h"
       },
       "elevation": 24.0,
-      "generationtime_ms": 0.7301568984985352,
+      "generationtime_ms": 0.31006336212158203,
       "latitude": 25.06151,
       "longitude": 121.228455,
       "timezone": "Asia/Taipei",
@@ -124,5 +124,5 @@
       "utc_offset_seconds": 28800
     }
   },
-  "updated_at": "2026-12-07 18:26"
+  "updated_at": "2026-12-07 22:27"
 }
