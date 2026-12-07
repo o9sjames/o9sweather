@@ -2,23 +2,44 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>桃園大園 未來七天天氣 | Kobo & Mobile</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>桃園大園 未來七天天氣 | Kobo &amp; Mobile</title>
   <style>
     :root {
+      color-scheme: light dark;
       --bg: #f3f5f8;
       --card-bg: #ffffff;
       --text: #111827;
-      --muted: #6b7280;
+      --muted: #4b5563;
       --border: #e5e7eb;
       --accent: #0284c7;
       --warm: #ea580c;
+      --danger: #dc2626;
       --cool: #2563eb;
       --rain: #0369a1;
       --bar-bg: #e5e7eb;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card-bg: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #38bdf8;
+        --warm: #fb923c;
+        --danger: #f87171;
+        --cool: #60a5fa;
+        --rain: #38bdf8;
+        --bar-bg: #334155;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
     }
 
     body.eink {
+      color-scheme: light;
       --bg: #ffffff;
       --card-bg: #ffffff;
       --text: #000000;
@@ -26,9 +47,11 @@
       --border: #000000;
       --accent: #0044cc;
       --warm: #cc2200;
+      --danger: #cc2200;
       --cool: #0044cc;
       --rain: #0044cc;
       --bar-bg: #cccccc;
+      --shadow: none;
     }
 
     * {
@@ -41,13 +64,26 @@
       font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
       background-color: var(--bg);
       color: var(--text);
-      line-height: 1.4;
+      line-height: 1.5;
       padding: 12px;
+      font-variant-numeric: tabular-nums;
     }
 
     .container {
       max-width: 820px;
       margin: 0 auto;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .topbar {
@@ -61,18 +97,19 @@
       background: var(--card-bg);
       border: 1px solid var(--border);
       border-radius: 10px;
+      box-shadow: var(--shadow);
     }
 
     body.eink .topbar,
     body.eink .card {
       border-width: 2px;
       border-radius: 4px;
-      box-shadow: none !important;
+      box-shadow: none;
     }
 
     .brand {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       gap: 10px;
       flex-wrap: wrap;
     }
@@ -80,6 +117,11 @@
     .brand h1 {
       font-size: 20px;
       font-weight: 700;
+    }
+
+    .update-time {
+      font-size: 12px;
+      color: var(--muted);
     }
 
     .controls {
@@ -92,12 +134,18 @@
     button {
       font-family: inherit;
       font-size: 14px;
+      min-height: 36px;
       padding: 6px 12px;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: var(--card-bg);
       color: var(--text);
       cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     body.eink button {
@@ -117,7 +165,7 @@
       border-radius: 10px;
       padding: 14px;
       margin-bottom: 12px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      box-shadow: var(--shadow);
     }
 
     .card-title {
@@ -129,6 +177,17 @@
       align-items: center;
       border-bottom: 1px solid var(--border);
       padding-bottom: 6px;
+    }
+
+    .cond-badge {
+      font-size: 14px;
+      color: var(--accent);
+    }
+
+    .subtitle {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
     }
 
     .current-layout {
@@ -202,6 +261,14 @@
       font-size: 16px;
       font-weight: 600;
       color: var(--muted);
+    }
+
+    .current-icon {
+      width: 64px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .current-stats {
@@ -285,14 +352,14 @@
     }
 
     .t-min {
-      width: 28px;
+      width: 30px;
       text-align: right;
       color: var(--cool);
       font-weight: 700;
     }
 
     .t-max {
-      width: 28px;
+      width: 30px;
       text-align: left;
       color: var(--warm);
       font-weight: 700;
@@ -312,11 +379,7 @@
       top: 0;
       bottom: 0;
       border-radius: 4px;
-      background: #f97316;
-    }
-
-    body.eink .t-bar-inner {
-      background: #cc2200;
+      background: var(--warm);
     }
 
     .wind-col {
@@ -333,12 +396,23 @@
       justify-content: flex-end;
     }
 
+    .status-cell {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+    }
+
     .footer {
       text-align: center;
       font-size: 12px;
       color: var(--muted);
       margin-top: 8px;
       padding-bottom: 12px;
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: underline;
     }
 
     @media (max-width: 600px) {
@@ -357,120 +431,130 @@
 </head>
 <body>
   <div class="container">
-    <div class="topbar">
+    <header class="topbar">
       <div class="brand">
         <h1>桃園市大園區天氣預報</h1>
-        <span id="updateTime" style="font-size: 12px; color: var(--muted);">載入中...</span>
+        <span id="updateTime" class="update-time" aria-live="polite">載入中...</span>
       </div>
       <div class="controls">
-        <button id="einkBtn" type="button">電子紙模式</button>
+        <button id="einkBtn" type="button" aria-pressed="false">電子紙模式</button>
         <button id="refreshBtn" type="button">重新整理</button>
       </div>
-    </div>
+    </header>
 
-    <div class="card">
-      <div class="card-title">
-        <span>即時天氣與風場</span>
-        <span id="currentCondText" style="font-size: 14px; color: var(--accent);">--</span>
-      </div>
-      <div class="current-layout">
-        <div class="current-left">
-          <div class="current-main">
-            <div>
-              <div class="current-temp" id="currentTemp">--°</div>
-              <div class="current-desc" id="currentFeel">體感 --°</div>
+    <main>
+      <section class="card" aria-labelledby="currentHeading">
+        <h2 id="currentHeading" class="card-title">
+          <span>即時天氣與風場</span>
+          <span id="currentCondText" class="cond-badge">--</span>
+        </h2>
+        <div class="current-layout">
+          <div class="current-left">
+            <div class="current-main">
+              <div>
+                <div class="current-temp" id="currentTemp">--°</div>
+                <div class="current-desc" id="currentFeel">體感 --°</div>
+              </div>
+              <div id="currentIcon" class="current-icon" aria-hidden="true"></div>
             </div>
-            <div id="currentIcon" style="width: 64px; height: 64px;"></div>
+            <div class="current-stats">
+              <div class="stat-box">
+                <div class="stat-label">風向</div>
+                <div class="stat-val" id="currentWindDir">--</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">風速</div>
+                <div class="stat-val" id="currentWindSpeed">-- km/h</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">相對濕度</div>
+                <div class="stat-val" id="currentHumidity">--%</div>
+              </div>
+            </div>
           </div>
-          <div class="current-stats">
-            <div class="stat-box">
-              <div class="stat-label">風向</div>
-              <div class="stat-val" id="currentWindDir">--</div>
+          <div class="sun-panel" aria-label="今日日出與日沒時刻">
+            <svg width="160" height="66" viewBox="0 0 160 66" fill="none" aria-hidden="true">
+              <circle cx="64" cy="24" r="10" fill="#facc15" stroke="#ea580c" stroke-width="2"/>
+              <line x1="64" y1="8" x2="64" y2="12" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
+              <line x1="52" y1="12" x2="55" y2="15" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
+              <line x1="76" y1="12" x2="73" y2="15" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
+              <line x1="48" y1="24" x2="52" y2="24" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
+              <path d="M56 38h36a8 8 0 0 0 1-16 11 11 0 0 0-21-3 9 9 0 0 0-16 7 6 6 0 0 0 0 12z" fill="var(--card-bg)" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M12 58 Q80 34 148 58" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            </svg>
+            <div class="sun-pill">
+              <span id="currentSunrise" style="color: var(--warm);">--:--</span>
+              <span class="sun-pill-sep" aria-hidden="true"></span>
+              <span id="currentSunset" style="color: var(--danger);">--:--</span>
             </div>
-            <div class="stat-box">
-              <div class="stat-label">風速</div>
-              <div class="stat-val" id="currentWindSpeed">-- km/h</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">相對濕度</div>
-              <div class="stat-val" id="currentHumidity">--%</div>
+            <div class="sun-labels">
+              <span>日出</span>
+              <span>日沒</span>
             </div>
           </div>
         </div>
-        <div class="sun-panel">
-          <svg width="160" height="66" viewBox="0 0 160 66" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- Sun peeking behind cloud -->
-            <circle cx="64" cy="24" r="10" fill="#facc15" stroke="#ea580c" stroke-width="2"/>
-            <line x1="64" y1="8" x2="64" y2="12" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
-            <line x1="52" y1="12" x2="55" y2="15" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
-            <line x1="76" y1="12" x2="73" y2="15" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
-            <line x1="48" y1="24" x2="52" y2="24" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/>
-            <!-- Cloud -->
-            <path d="M56 38h36a8 8 0 0 0 1-16 11 11 0 0 0-21-3 9 9 0 0 0-16 7 6 6 0 0 0 0 12z" fill="#ffffff" stroke="#111827" stroke-width="2.5" stroke-linejoin="round"/>
-            <!-- Curved horizon arc -->
-            <path d="M12 58 Q80 34 148 58" stroke="#111827" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-          </svg>
-          <div class="sun-pill">
-            <span id="currentSunrise" style="color: var(--warm);">--:--</span>
-            <span class="sun-pill-sep"></span>
-            <span id="currentSunset" style="color: #dc2626;">--:--</span>
-          </div>
-          <div class="sun-labels">
-            <span>日出</span>
-            <span>日沒</span>
-          </div>
-        </div>
-      </div>
-    </div>
+      </section>
 
-    <div class="card">
-      <div class="card-title">
-        <span>未來七天天氣預報</span>
-        <span style="font-size: 12px; color: var(--muted);">含降雨機率、氣溫範圍、主風向與風速</span>
-      </div>
-      <table class="forecast-list">
-        <tbody id="forecastBody">
-          <tr><td colspan="5" style="text-align:center; padding: 20px;">正在載入未來七天資料...</td></tr>
-        </tbody>
-      </table>
-    </div>
+      <section class="card" aria-labelledby="forecastHeading">
+        <h2 id="forecastHeading" class="card-title">
+          <span>未來七天天氣預報</span>
+          <span class="subtitle">含降雨機率、氣溫範圍、主風向與風速</span>
+        </h2>
+        <table class="forecast-list">
+          <caption class="sr-only">桃園市大園區未來七天天氣預報</caption>
+          <thead class="sr-only">
+            <tr>
+              <th scope="col">日期</th>
+              <th scope="col">天氣</th>
+              <th scope="col">降雨機率</th>
+              <th scope="col">氣溫範圍</th>
+              <th scope="col">風向與風速</th>
+            </tr>
+          </thead>
+          <tbody id="forecastBody" aria-live="polite">
+            <tr><td colspan="5" class="status-cell">正在載入未來七天資料...</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
 
-    <div class="footer">
-      天氣數據來源：中央氣象署開放資料 (CWA) &amp; Open-Meteo ｜ Kobo 專用圖片版：kobo.html
-    </div>
+    <footer class="footer">
+      天氣數據來源：中央氣象署開放資料 (CWA) &amp; Open-Meteo ｜ <a href="./kobo.html">Kobo 專用圖片版</a>
+    </footer>
   </div>
 
   <script>
-    (function () {
-      var CITY = { name: "桃園大園區", lat: 25.0644, lon: 121.2022 };
+    (() => {
+      const CITY = { name: "桃園大園區", lat: 25.0644, lon: 121.2022 };
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const timeFormatter = new Intl.DateTimeFormat("zh-Hant-TW", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const weekdayFormatter = new Intl.DateTimeFormat("zh-Hant-TW", {
+        weekday: "short",
+      });
 
-      function getQueryParam(name) {
-        var search = window.location.search.substring(1);
-        var vars = search.split("&");
-        for (var i = 0; i < vars.length; i++) {
-          var pair = vars[i].split("=");
-          if (decodeURIComponent(pair[0]) === name) {
-            return decodeURIComponent(pair[1] || "");
-          }
-        }
-        return "";
+      const einkBtn = document.getElementById("einkBtn");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const updateTimeEl = document.getElementById("updateTime");
+      const params = new URLSearchParams(window.location.search);
+      const userAgent = navigator.userAgent || "";
+
+      function setEinkMode(enabled) {
+        document.body.classList.toggle("eink", enabled);
+        einkBtn.classList.toggle("active", enabled);
+        einkBtn.setAttribute("aria-pressed", String(enabled));
       }
 
-      var ua = navigator.userAgent || "";
-      if (getQueryParam("mode") === "eink" || ua.indexOf("Kobo") !== -1) {
-        document.body.className = "eink";
-        document.getElementById("einkBtn").className = "active";
+      if (params.get("mode") === "eink" || userAgent.includes("Kobo")) {
+        setEinkMode(true);
       }
 
-      document.getElementById("einkBtn").onclick = function () {
-        if (document.body.className.indexOf("eink") !== -1) {
-          document.body.className = "";
-          this.className = "";
-        } else {
-          document.body.className = "eink";
-          this.className = "active";
-        }
-      };
+      einkBtn.addEventListener("click", () => {
+        setEinkMode(!document.body.classList.contains("eink"));
+      });
 
       function weatherCodeToText(code) {
         if (code === 0) return "晴朗";
@@ -484,140 +568,227 @@
         return "多雲";
       }
 
-      function getWeatherSvg(code, size) {
-        var s = size || 28;
+      function createSvgElement(tag, attrs) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+
+      function createWeatherSvg(code, size = 28) {
+        const svg = createSvgElement("svg", {
+          width: size,
+          height: size,
+          viewBox: "0 0 24 24",
+          fill: "none",
+          "stroke-width": 2,
+          "aria-hidden": "true",
+        });
+
         if (code === 0) {
-          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2"><circle cx="12" cy="12" r="5" fill="#facc15"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+          svg.setAttribute("stroke", "#ea580c");
+          svg.appendChild(createSvgElement("circle", { cx: 12, cy: 12, r: 5, fill: "#facc15" }));
+          const rays = [
+            [12, 1, 12, 3], [12, 21, 12, 23],
+            [4.22, 4.22, 5.64, 5.64], [18.36, 18.36, 19.78, 19.78],
+            [1, 12, 3, 12], [21, 12, 23, 12],
+            [4.22, 19.78, 5.64, 18.36], [18.36, 5.64, 19.78, 4.22],
+          ];
+          for (const [x1, y1, x2, y2] of rays) {
+            svg.appendChild(createSvgElement("line", { x1, y1, x2, y2 }));
+          }
+          return svg;
         }
+
         if (code >= 51) {
-          var stroke = (code >= 95) ? "#dc2626" : "#0284c7";
-          return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="#e0f2fe"/><line x1="8" y1="20" x2="7" y2="23"/><line x1="12" y1="20" x2="11" y2="23"/><line x1="16" y1="20" x2="15" y2="23"/></svg>';
+          svg.setAttribute("stroke", code >= 95 ? "#dc2626" : "#0284c7");
+          svg.appendChild(createSvgElement("path", {
+            d: "M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z",
+            fill: "#e0f2fe",
+          }));
+          for (const [x1, y1, x2, y2] of [[8, 20, 7, 23], [12, 20, 11, 23], [16, 20, 15, 23]]) {
+            svg.appendChild(createSvgElement("line", { x1, y1, x2, y2 }));
+          }
+          return svg;
         }
-        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="#4b5563" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" fill="#e5e7eb"/></svg>';
+
+        svg.setAttribute("stroke", "#4b5563");
+        svg.appendChild(createSvgElement("path", {
+          d: "M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z",
+          fill: "#e5e7eb",
+        }));
+        return svg;
       }
 
       function degToCompass(deg) {
-        var dirs = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
-        var idx = Math.round(((deg % 360) / 45)) % 8;
-        return dirs[idx] + "風";
+        const dirs = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
+        const idx = Math.round(((deg % 360) + 360) % 360 / 45) % 8;
+        return `${dirs[idx]}風`;
       }
 
-      function getWindArrowSvg(deg) {
-        var rot = (deg + 180) % 360;
-        return '<svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align: middle; transform: rotate(' + rot + 'deg); -webkit-transform: rotate(' + rot + 'deg);">' +
-               '<path d="M12 2L19 21L12 17L5 21L12 2Z" fill="currentColor"/></svg>';
+      function createWindArrowSvg(deg) {
+        const rot = (deg + 180) % 360;
+        const svg = createSvgElement("svg", {
+          width: 16,
+          height: 16,
+          viewBox: "0 0 24 24",
+          "aria-hidden": "true",
+        });
+        svg.style.verticalAlign = "middle";
+        svg.style.transform = `rotate(${rot}deg)`;
+        svg.appendChild(createSvgElement("path", {
+          d: "M12 2L19 21L12 17L5 21L12 2Z",
+          fill: "currentColor",
+        }));
+        return svg;
       }
 
       function formatDayLabel(dateStr, index) {
-        var parts = dateStr.split("-");
-        var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        var weeks = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
-        var label = (index === 0) ? "今天" : weeks[d.getDay()];
-        return { main: label, sub: parts[1] + "/" + parts[2] };
+        const [y, m, d] = dateStr.split("-").map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        const main = index === 0 ? "今天" : weekdayFormatter.format(dateObj);
+        return {
+          main,
+          sub: `${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}`,
+        };
       }
 
       function renderWeather(data) {
-        var cur = data.current;
-        document.getElementById("currentTemp").innerHTML = Math.round(cur.temperature_2m) + "°";
-        document.getElementById("currentFeel").innerHTML = "體感 " + Math.round(cur.apparent_temperature) + "°";
-        document.getElementById("currentCondText").innerHTML = weatherCodeToText(cur.weather_code);
-        document.getElementById("currentIcon").innerHTML = getWeatherSvg(cur.weather_code, 60);
-        document.getElementById("currentWindDir").innerHTML = getWindArrowSvg(cur.wind_direction_10m) + " " + degToCompass(cur.wind_direction_10m);
-        document.getElementById("currentWindSpeed").innerHTML = Math.round(cur.wind_speed_10m) + " km/h";
-        document.getElementById("currentHumidity").innerHTML = cur.relative_humidity_2m + "%";
+        const cur = data.current;
+        document.getElementById("currentTemp").textContent = `${Math.round(cur.temperature_2m)}°`;
+        document.getElementById("currentFeel").textContent = `體感 ${Math.round(cur.apparent_temperature)}°`;
+        document.getElementById("currentCondText").textContent = weatherCodeToText(cur.weather_code);
+        document.getElementById("currentIcon").replaceChildren(createWeatherSvg(cur.weather_code, 60));
 
-        var daily = data.daily;
-        var sr = (daily.sunrise && daily.sunrise[0]) ? daily.sunrise[0].slice(11, 16) : "--:--";
-        var ss = (daily.sunset && daily.sunset[0]) ? daily.sunset[0].slice(11, 16) : "--:--";
-        document.getElementById("currentSunrise").innerHTML = sr;
-        document.getElementById("currentSunset").innerHTML = ss;
-        var globalMin = 999;
-        var globalMax = -999;
-        var i;
-        for (i = 0; i < daily.time.length; i++) {
-          if (daily.temperature_2m_min[i] < globalMin) globalMin = daily.temperature_2m_min[i];
-          if (daily.temperature_2m_max[i] > globalMax) globalMax = daily.temperature_2m_max[i];
+        const windDirEl = document.getElementById("currentWindDir");
+        windDirEl.replaceChildren(
+          createWindArrowSvg(cur.wind_direction_10m),
+          document.createTextNode(` ${degToCompass(cur.wind_direction_10m)}`)
+        );
+        document.getElementById("currentWindSpeed").textContent = `${Math.round(cur.wind_speed_10m)} km/h`;
+        document.getElementById("currentHumidity").textContent = `${cur.relative_humidity_2m}%`;
+
+        const daily = data.daily;
+        document.getElementById("currentSunrise").textContent = daily.sunrise?.[0]?.slice(11, 16) ?? "--:--";
+        document.getElementById("currentSunset").textContent = daily.sunset?.[0]?.slice(11, 16) ?? "--:--";
+
+        const globalMin = Math.min(...daily.temperature_2m_min);
+        const globalMax = Math.max(...daily.temperature_2m_max);
+        const span = globalMax - globalMin || 1;
+
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < daily.time.length; i++) {
+          const dayInfo = formatDayLabel(daily.time[i], i);
+          const tMin = Math.round(daily.temperature_2m_min[i]);
+          const tMax = Math.round(daily.temperature_2m_max[i]);
+          const leftPct = ((daily.temperature_2m_min[i] - globalMin) / span) * 100;
+          const widthPct = Math.max(10, ((daily.temperature_2m_max[i] - daily.temperature_2m_min[i]) / span) * 100);
+          const rainProb = daily.precipitation_probability_max[i] ?? 0;
+          const wDir = daily.wind_direction_10m_dominant[i] ?? 0;
+          const wSpd = Math.round(daily.wind_speed_10m_max[i] ?? 0);
+
+          const tr = document.createElement("tr");
+          tr.className = "forecast-row";
+
+          const dayTd = document.createElement("td");
+          dayTd.className = "day-col";
+          dayTd.appendChild(document.createTextNode(dayInfo.main));
+          const subSpan = document.createElement("span");
+          subSpan.className = "day-sub";
+          subSpan.textContent = dayInfo.sub;
+          dayTd.appendChild(subSpan);
+
+          const iconTd = document.createElement("td");
+          iconTd.className = "icon-col";
+          iconTd.appendChild(createWeatherSvg(daily.weather_code[i], 28));
+
+          const rainTd = document.createElement("td");
+          rainTd.className = "rain-col";
+          rainTd.textContent = `${rainProb}%`;
+
+          const tempTd = document.createElement("td");
+          tempTd.className = "temp-col";
+          const tempWrap = document.createElement("div");
+          tempWrap.className = "temp-wrap";
+          const minSpan = document.createElement("span");
+          minSpan.className = "t-min";
+          minSpan.textContent = `${tMin}°`;
+          const barOuter = document.createElement("div");
+          barOuter.className = "t-bar-outer";
+          const barInner = document.createElement("div");
+          barInner.className = "t-bar-inner";
+          barInner.style.left = `${leftPct}%`;
+          barInner.style.width = `${widthPct}%`;
+          barOuter.appendChild(barInner);
+          const maxSpan = document.createElement("span");
+          maxSpan.className = "t-max";
+          maxSpan.textContent = `${tMax}°`;
+          tempWrap.append(minSpan, barOuter, maxSpan);
+          tempTd.appendChild(tempWrap);
+
+          const windTd = document.createElement("td");
+          windTd.className = "wind-col";
+          const windSpan = document.createElement("span");
+          windSpan.className = "wind-inline";
+          windSpan.append(
+            createWindArrowSvg(wDir),
+            document.createTextNode(` ${degToCompass(wDir)} ${wSpd}`)
+          );
+          windTd.appendChild(windSpan);
+
+          tr.append(dayTd, iconTd, rainTd, tempTd, windTd);
+          fragment.appendChild(tr);
         }
-        var span = (globalMax - globalMin) || 1;
-
-        var rowsHtml = "";
-        for (i = 0; i < daily.time.length; i++) {
-          var dayInfo = formatDayLabel(daily.time[i], i);
-          var tMin = Math.round(daily.temperature_2m_min[i]);
-          var tMax = Math.round(daily.temperature_2m_max[i]);
-          var leftPct = ((daily.temperature_2m_min[i] - globalMin) / span) * 100;
-          var widthPct = ((daily.temperature_2m_max[i] - daily.temperature_2m_min[i]) / span) * 100;
-          if (widthPct < 10) widthPct = 10;
-
-          var rainProb = daily.precipitation_probability_max[i];
-          if (rainProb === null || rainProb === undefined) rainProb = 0;
-
-          var wDir = daily.wind_direction_10m_dominant[i] || 0;
-          var wSpd = Math.round(daily.wind_speed_10m_max[i] || 0);
-
-          rowsHtml += '<tr class="forecast-row">' +
-            '<td class="day-col">' + dayInfo.main + '<span class="day-sub">' + dayInfo.sub + '</span></td>' +
-            '<td class="icon-col">' + getWeatherSvg(daily.weather_code[i], 28) + '</td>' +
-            '<td class="rain-col">' + rainProb + '%</td>' +
-            '<td class="temp-col"><div class="temp-wrap">' +
-              '<span class="t-min">' + tMin + '°</span>' +
-              '<div class="t-bar-outer"><div class="t-bar-inner" style="left:' + leftPct + '%;width:' + widthPct + '%;"></div></div>' +
-              '<span class="t-max">' + tMax + '°</span>' +
-            '</div></td>' +
-            '<td class="wind-col"><span class="wind-inline">' + getWindArrowSvg(wDir) + ' ' + degToCompass(wDir) + ' ' + wSpd + '</span></td>' +
-          '</tr>';
-        }
-        document.getElementById("forecastBody").innerHTML = rowsHtml;
+        document.getElementById("forecastBody").replaceChildren(fragment);
       }
 
-      function fetchLive() {
-        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + CITY.lat + "&longitude=" + CITY.lon +
+      function showLoadError() {
+        updateTimeEl.textContent = "載入失敗";
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.className = "status-cell";
+        td.textContent = "目前無法取得天氣資料，請確認網路連線後按「重新整理」。";
+        tr.appendChild(td);
+        document.getElementById("forecastBody").replaceChildren(tr);
+      }
+
+      async function fetchLive() {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${CITY.lat}&longitude=${CITY.lon}` +
           "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m" +
           "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,sunrise,sunset" +
           "&timezone=Asia%2FTaipei&forecast_days=7";
 
-        var xhr = new XMLHttpRequest();
-        xhr.open("GET", url, true);
-        xhr.onreadystatechange = function () {
-          if (xhr.readyState === 4 && xhr.status === 200) {
-            var data = JSON.parse(xhr.responseText);
-            var now = new Date();
-            document.getElementById("updateTime").innerHTML = "即時更新 " +
-              ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
-            renderWeather(data);
-          }
-        };
-        xhr.send();
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        updateTimeEl.textContent = `即時更新 ${timeFormatter.format(new Date())}`;
+        renderWeather(data);
       }
 
-      function loadWeather(forceLive) {
-        if (!forceLive) {
-          var xhr = new XMLHttpRequest();
-          xhr.open("GET", "./data/weather.json?t=" + new Date().getTime(), true);
-          xhr.onreadystatechange = function () {
-            if (xhr.readyState === 4) {
-              if (xhr.status === 200) {
-                try {
-                  var json = JSON.parse(xhr.responseText);
-                  if (json && json.cities && json.cities.dayuan) {
-                    document.getElementById("updateTime").innerHTML = "更新於 " + json.updated_at;
-                    renderWeather(json.cities.dayuan);
-                    return;
-                  }
-                } catch (e) {}
+      async function loadWeather(forceLive) {
+        try {
+          if (!forceLive) {
+            const resp = await fetch(`./data/weather.json?t=${Date.now()}`);
+            if (resp.ok) {
+              const json = await resp.json();
+              if (json?.cities?.dayuan) {
+                updateTimeEl.textContent = `更新於 ${json.updated_at}`;
+                renderWeather(json.cities.dayuan);
+                return;
               }
-              fetchLive();
             }
-          };
-          xhr.send();
-        } else {
-          fetchLive();
+          }
+          await fetchLive();
+        } catch (err) {
+          showLoadError();
         }
       }
 
-      document.getElementById("refreshBtn").onclick = function () {
+      refreshBtn.addEventListener("click", () => {
         loadWeather(true);
-      };
+      });
 
       loadWeather(false);
     })();
