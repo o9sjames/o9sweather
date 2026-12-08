@@ -13,19 +13,24 @@ SLEEP_SECONDS=1800
 mkdir -p "$WORK_DIR"
 echo "=== Start dashboard loop $(date) ===" > "$LOG_FILE"
 
-# 1. Locate the FBInk binary (prefer standalone binary, fallback to KOReader's bundled fbink).
-FBINK_BIN=""
+# 1. Locate the FBInk binary (must be a regular file, not a directory),
+#    then copy to /tmp/fbink with +x in case /mnt/onboard is mounted noexec.
+FBINK_SRC=""
 for candidate in "${WORK_DIR}/fbink" "/mnt/onboard/.adds/koreader/fbink" "/usr/local/bin/fbink"; do
-  if [ -x "$candidate" ]; then
-    FBINK_BIN="$candidate"
+  if [ -f "$candidate" ]; then
+    FBINK_SRC="$candidate"
     break
   fi
 done
 
-if [ -z "$FBINK_BIN" ]; then
-  echo "Error: fbink binary not found. Install KOReader or place fbink at ${WORK_DIR}/fbink" >> "$LOG_FILE"
+if [ -z "$FBINK_SRC" ]; then
+  echo "Error: fbink binary file not found. Install KOReader or place fbink file at ${WORK_DIR}/fbink" >> "$LOG_FILE"
   exit 1
 fi
+
+FBINK_BIN="/tmp/fbink"
+cp "$FBINK_SRC" "$FBINK_BIN"
+chmod +x "$FBINK_BIN"
 
 # 2. Stop native Nickel UI to prevent screen and power-state conflicts.
 killall -TERM nickel 2>/dev/null
