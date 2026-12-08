@@ -1,6 +1,7 @@
-//! Kobo 與手機／iPad 天氣看板資料更新程式。
-//! 負責向 Open-Meteo 與中央氣象署開放資料平台擷取大園區即時觀測與未來七天預報，
-//! 輸出 JSON 資料並呼叫繪圖模組產出 Kobo 專用的 1072x1448 PNG 看板圖。
+//! Weather data updater for Kobo and mobile/iPad dashboards.
+//! Fetches current observations and 7-day forecasts for Dayuan, Taoyuan
+//! from Open-Meteo and Taiwan CWA OpenData, writes JSON, and renders
+//! the 1072x1448 Kobo E-Ink dashboard PNG.
 
 mod render;
 
@@ -13,21 +14,21 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-/// 定義目標行政區的名稱、氣象署測站比對關鍵字與經緯度座標。
+/// Configuration for a target district, including CWA station matching keywords and coordinates.
 struct DistrictConfig {
-    /// 輸出 JSON 與檔名使用的英文鍵值。
+    /// Key used in output JSON and generated image filenames.
     key: &'static str,
-    /// 鄉鎮市區中文名稱（用於比對 CWA 預報資料）。
+    /// Traditional Chinese township name used to match CWA forecast records.
     name: &'static str,
-    /// 自動氣象站名稱比對關鍵字（依優先順序排列）。
+    /// Station name keywords ordered by matching priority.
     station_keywords: &'static [&'static str],
-    /// 行政區中心緯度。
+    /// District center latitude.
     latitude: f64,
-    /// 行政區中心經度。
+    /// District center longitude.
     longitude: f64,
 }
 
-/// 目前專注追蹤的目標行政區清單（桃園市大園區）。
+/// Target districts tracked by this dashboard (Dayuan District, Taoyuan).
 const TARGET_DISTRICTS: &[DistrictConfig] = &[DistrictConfig {
     key: "dayuan",
     name: "大園區",
@@ -36,9 +37,9 @@ const TARGET_DISTRICTS: &[DistrictConfig] = &[DistrictConfig {
     longitude: 121.2022,
 }];
 
-/// 將中央氣象署的中文風向敘述轉換為氣象學角度（0°～360°）。
+/// Converts CWA Traditional Chinese compass descriptions into meteorological degrees (0-360).
 fn compass_to_degrees(direction_text: &str) -> Option<f64> {
-    // 依氣象署常見 16 方位與偏風敘述對應至標準羅盤角度。
+    // Map standard 16-point compass descriptions to numeric angles.
     match direction_text.trim() {
         "偏北風" | "北風" => Some(0.0),
         "北北東風" | "東北偏北風" => Some(22.5),
@@ -60,12 +61,15 @@ fn compass_to_degrees(direction_text: &str) -> Option<f64> {
     }
 }
 
-/// 以不分大小寫的方式從 JSON 物件中依序查找符合的欄位值。
-/// 中央氣象署 API 在不同版本中常混用 PascalCase 與 camelCase，故需兼容查詢。
-fn get_field_case_insensitive<'a>(json_value: &'a Value, candidate_keys: &[&str]) -> Option<&'a Value> {
+/// Looks up a field in a JSON object using case-insensitive candidate keys.
+/// CWA API responses vary between PascalCase and camelCase across dataset versions.
+fn get_field_case_insensitive<'a>(
+    json_value: &'a Value,
+    candidate_keys: &[&str],
+) -> Option<&'a Value> {
     let json_object = json_value.as_object()?;
 
-    // 先嘗試精確比對，減少不必要的字串小寫轉換配置。
+    // Check exact match first before allocating lowercase strings.
     for &candidate_key in candidate_keys {
         if let Some(matched_value) = json_object.get(candidate_key) {
             return Some(matched_value);
@@ -80,11 +84,11 @@ fn get_field_case_insensitive<'a>(json_value: &'a Value, candidate_keys: &[&str]
     None
 }
 
-/// 安全解析 JSON 數值或數字字串為 `f64`，並過濾氣象署代表缺值的異常負數（如 -99）。
+/// Parses a JSON number or numeric string into `f64`, filtering out CWA missing-value sentinels (-99).
 fn parse_valid_f64(maybe_value: Option<&Value>) -> Option<f64> {
     let json_value = maybe_value?;
 
-    // 支援數值型別與字串型別的數字解析。
+    // Support both numeric and string-encoded JSON fields.
     let parsed_number = if let Some(number) = json_value.as_f64() {
         Some(number)
     } else if let Some(text) = json_value.as_str() {
@@ -93,7 +97,7 @@ fn parse_valid_f64(maybe_value: Option<&Value>) -> Option<f64> {
         None
     }?;
 
-    // 中央氣象署慣用 -99 或 -999 表示測站缺測，予以過濾。
+    // CWA uses -99 or -999 to indicate missing sensor readings.
     if parsed_number < -90.0 {
         None
     } else {
@@ -101,30 +105,30 @@ fn parse_valid_f64(maybe_value: Option<&Value>) -> Option<f64> {
     }
 }
 
-/// 發送 HTTP GET 請求並將回應主體解析為 `serde_json::Value`。
+/// Sends a blocking HTTP GET request and deserializes the JSON response body.
 fn fetch_json(http_client: &Client, request_url: &str) -> Result<Value, String> {
-    // 執行同步 HTTP 請求並檢查狀態碼是否成功。
+    // Perform HTTP GET and verify a successful status code.
     let response = http_client
         .get(request_url)
         .send()
-        .map_err(|err| format!("HTTP 請求失敗: {err}"))?;
+        .map_err(|err| format!("HTTP request failed: {err}"))?;
     if !response.status().is_success() {
-        return Err(format!("HTTP 回應錯誤狀態碼: {}", response.status()));
+        return Err(format!("HTTP error status: {}", response.status()));
     }
 
-    // 將回應 JSON 反序列化為動態 Value 結構。
+    // Parse response payload as generic serde_json::Value.
     response
         .json::<Value>()
-        .map_err(|err| format!("JSON 解析失敗: {err}"))
+        .map_err(|err| format!("JSON parse failed: {err}"))
 }
 
-/// 向 Open-Meteo API 擷取指定座標的即時天氣與未來七天預報（含日出／日沒）。
+/// Fetches current weather, 7-day forecast, and sunrise/sunset times from Open-Meteo.
 fn fetch_open_meteo_forecast(
     http_client: &Client,
     latitude: f64,
     longitude: f64,
 ) -> Result<Value, String> {
-    // 組合包含即時觀測與七日預報欄位的 Open-Meteo 請求網址。
+    // Build Open-Meteo forecast URL with Asia/Taipei timezone.
     let forecast_url = format!(
         "https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}\
         &current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m\
@@ -134,13 +138,13 @@ fn fetch_open_meteo_forecast(
     fetch_json(http_client, &forecast_url)
 }
 
-/// 向中央氣象署 O-A0001-001 取得自動氣象站即時觀測，覆寫基礎資料中的實測欄位。
+/// Overlays real-time CWA automatic weather station observations (O-A0001-001) onto base data.
 fn apply_cwa_observation(
     http_client: &Client,
     cwa_api_key: &str,
     cities_map: &mut Map<String, Value>,
 ) -> Result<(), String> {
-    // 呼叫氣象署自動氣象站即時觀測資料集。
+    // Request CWA automatic weather station dataset.
     let observation_url = format!(
         "https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0001-001?Authorization={cwa_api_key}"
     );
@@ -148,9 +152,9 @@ fn apply_cwa_observation(
     let station_list = get_field_case_insensitive(&response_json, &["records"])
         .and_then(|records| get_field_case_insensitive(records, &["Station", "station"]))
         .and_then(Value::as_array)
-        .ok_or_else(|| "O-A0001-001 回應中缺少 Station 陣列".to_string())?;
+        .ok_or_else(|| "Missing Station array in O-A0001-001 response".to_string())?;
 
-    // 逐一為目標行政區尋找最優先匹配的測站實測值。
+    // Match the highest-priority station for each configured district.
     for district in TARGET_DISTRICTS {
         let Some(city_object) = cities_map
             .get_mut(district.key)
@@ -159,7 +163,7 @@ fn apply_cwa_observation(
             continue;
         };
 
-        // 依關鍵字優先順序搜尋第一個符合名稱的測站。
+        // Search station names in keyword priority order.
         let matched_station = district.station_keywords.iter().find_map(|&keyword| {
             station_list.iter().find_map(|station| {
                 let station_name =
@@ -188,55 +192,59 @@ fn apply_cwa_observation(
             continue;
         };
 
-        // 將氣象署即時氣溫、濕度、風向與風速（m/s 轉 km/h）寫入 current 區塊。
-        if let Some(air_temp) =
-            parse_valid_f64(get_field_case_insensitive(weather_element, &["AirTemperature", "airTemperature"]))
-        {
+        // Overlay temperature, humidity, wind direction, and wind speed (converted m/s -> km/h).
+        if let Some(air_temp) = parse_valid_f64(get_field_case_insensitive(
+            weather_element,
+            &["AirTemperature", "airTemperature"],
+        )) {
             current_object.insert("temperature_2m".to_string(), json!(air_temp));
         }
-        if let Some(relative_humidity) =
-            parse_valid_f64(get_field_case_insensitive(weather_element, &["RelativeHumidity", "relativeHumidity"]))
-        {
+        if let Some(relative_humidity) = parse_valid_f64(get_field_case_insensitive(
+            weather_element,
+            &["RelativeHumidity", "relativeHumidity"],
+        )) {
             current_object.insert("relative_humidity_2m".to_string(), json!(relative_humidity));
         }
-        if let Some(wind_direction) =
-            parse_valid_f64(get_field_case_insensitive(weather_element, &["WindDirection", "windDirection"]))
-        {
+        if let Some(wind_direction) = parse_valid_f64(get_field_case_insensitive(
+            weather_element,
+            &["WindDirection", "windDirection"],
+        )) {
             current_object.insert("wind_direction_10m".to_string(), json!(wind_direction));
         }
-        if let Some(wind_speed_ms) =
-            parse_valid_f64(get_field_case_insensitive(weather_element, &["WindSpeed", "windSpeed"]))
-        {
+        if let Some(wind_speed_ms) = parse_valid_f64(get_field_case_insensitive(
+            weather_element,
+            &["WindSpeed", "windSpeed"],
+        )) {
             let wind_speed_kmh = (wind_speed_ms * 3.6 * 10.0).round() / 10.0;
             current_object.insert("wind_speed_10m".to_string(), json!(wind_speed_kmh));
         }
-        println!("已套用氣象署即時觀測：{} ({})", district.key, station_name);
+        println!("Applied CWA observation for {} ({})", district.key, station_name);
     }
     Ok(())
 }
 
-/// 暫存單日多時段氣象署預報資料彙總後的極值與代表值。
+/// Aggregated daily extrema and representative wind values from multi-period CWA forecasts.
 #[derive(Default)]
 struct DailyForecastAggregation {
-    /// 當日最高氣溫（°C）。
+    /// Daily maximum temperature (°C).
     max_temp: Option<f64>,
-    /// 當日最低氣溫（°C）。
+    /// Daily minimum temperature (°C).
     min_temp: Option<f64>,
-    /// 當日最大降雨機率（%）。
+    /// Daily maximum precipitation probability (%).
     precipitation_prob: Option<f64>,
-    /// 當日代表風向角度（°）。
+    /// Representative daily wind direction (degrees).
     wind_direction_deg: Option<f64>,
-    /// 當日最大風速（km/h）。
+    /// Daily maximum wind speed (km/h).
     wind_speed_kmh: Option<f64>,
 }
 
-/// 向中央氣象署 F-D0047-007 取得桃園市鄉鎮未來一週預報，覆寫基礎每日預報數值。
+/// Overlays official CWA 1-week Taoyuan township forecasts (F-D0047-007) onto base daily data.
 fn apply_cwa_weekly_forecast(
     http_client: &Client,
     cwa_api_key: &str,
     cities_map: &mut Map<String, Value>,
 ) -> Result<(), String> {
-    // 呼叫桃園市鄉鎮未來 1 週天氣預報資料集。
+    // Request CWA 1-week forecast for Taoyuan City townships.
     let weekly_url = format!(
         "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-007?Authorization={cwa_api_key}"
     );
@@ -245,14 +253,14 @@ fn apply_cwa_weekly_forecast(
         .and_then(|records| get_field_case_insensitive(records, &["Locations", "locations"]))
         .and_then(Value::as_array)
         .and_then(|groups| groups.first())
-        .ok_or_else(|| "F-D0047-007 回應中缺少 Locations 陣列".to_string())?;
+        .ok_or_else(|| "Missing Locations array in F-D0047-007 response".to_string())?;
 
     let township_list =
         get_field_case_insensitive(first_location_group, &["Location", "location"])
             .and_then(Value::as_array)
-            .ok_or_else(|| "F-D0047-007 回應中缺少 Location 陣列".to_string())?;
+            .ok_or_else(|| "Missing Location array in F-D0047-007 response".to_string())?;
 
-    // 逐區比對鄉鎮名稱並彙總每日極值。
+    // Match each district by name and aggregate 12-hour/3-hour periods into daily slots.
     for district in TARGET_DISTRICTS {
         let Some(city_object) = cities_map
             .get_mut(district.key)
@@ -264,7 +272,7 @@ fn apply_cwa_weekly_forecast(
             continue;
         };
 
-        // 先複製日期索引清單以解除對 daily_object 的借用衝突。
+        // Copy date strings upfront to avoid mutable/immutable borrow conflicts on daily_object.
         let forecast_dates: Vec<String> = daily_object
             .get("time")
             .and_then(Value::as_array)
@@ -295,13 +303,13 @@ fn apply_cwa_weekly_forecast(
             continue;
         };
 
-        // 建立以 YYYY-MM-DD 為鍵的每日彙總表。
+        // Initialize per-date aggregation map keyed by YYYY-MM-DD.
         let mut daily_aggregations: HashMap<&str, DailyForecastAggregation> = forecast_dates
             .iter()
             .map(|date_str| (date_str.as_str(), DailyForecastAggregation::default()))
             .collect();
 
-        // 走訪各氣象要素與時段，合併同一天的最高溫、最低溫、降雨機率與風場。
+        // Walk each weather element and time slot to aggregate daily min/max/pop/wind.
         for element in element_list {
             let element_name =
                 get_field_case_insensitive(element, &["ElementName", "elementName"])
@@ -337,18 +345,20 @@ fn apply_cwa_weekly_forecast(
                     continue;
                 };
 
-                // 依要素名稱分類更新當日統計值。
+                // Update daily aggregation based on the CWA element name.
                 if element_name.contains("最高溫度") {
-                    if let Some(temp_max) =
-                        parse_valid_f64(get_field_case_insensitive(value_obj, &["MaxTemperature", "value"]))
-                    {
+                    if let Some(temp_max) = parse_valid_f64(get_field_case_insensitive(
+                        value_obj,
+                        &["MaxTemperature", "value"],
+                    )) {
                         aggregation.max_temp =
                             Some(aggregation.max_temp.map_or(temp_max, |prev| prev.max(temp_max)));
                     }
                 } else if element_name.contains("最低溫度") {
-                    if let Some(temp_min) =
-                        parse_valid_f64(get_field_case_insensitive(value_obj, &["MinTemperature", "value"]))
-                    {
+                    if let Some(temp_min) = parse_valid_f64(get_field_case_insensitive(
+                        value_obj,
+                        &["MinTemperature", "value"],
+                    )) {
                         aggregation.min_temp =
                             Some(aggregation.min_temp.map_or(temp_min, |prev| prev.min(temp_min)));
                     }
@@ -373,9 +383,10 @@ fn apply_cwa_weekly_forecast(
                         }
                     }
                 } else if element_name == "風速" {
-                    if let Some(wind_ms) =
-                        parse_valid_f64(get_field_case_insensitive(value_obj, &["WindSpeed", "value"]))
-                    {
+                    if let Some(wind_ms) = parse_valid_f64(get_field_case_insensitive(
+                        value_obj,
+                        &["WindSpeed", "value"],
+                    )) {
                         let wind_kmh = (wind_ms * 3.6 * 10.0).round() / 10.0;
                         aggregation.wind_speed_kmh = Some(
                             aggregation
@@ -387,7 +398,7 @@ fn apply_cwa_weekly_forecast(
             }
         }
 
-        // 將彙總後的氣象署預報資料寫回 daily 陣列對應日期位置。
+        // Write aggregated CWA values back into the matching daily array indices.
         for (day_index, date_str) in forecast_dates.iter().enumerate() {
             let Some(aggregation) = daily_aggregations.get(date_str.as_str()) else {
                 continue;
@@ -444,75 +455,76 @@ fn apply_cwa_weekly_forecast(
             }
         }
         println!(
-            "已套用氣象署一週預報：{} ({})",
+            "Applied CWA weekly forecast for {} ({})",
             district.key, district.name
         );
     }
     Ok(())
 }
 
-/// 執行天氣資料抓取、JSON 寫入與 Kobo 看板圖渲染主流程。
+/// Runs the weather fetch, JSON output, and Kobo dashboard PNG rendering pipeline.
 fn run() -> Result<(), String> {
-    // 建立共用 HTTP 客戶端並設定合理逾時時間。
+    // Build shared HTTP client with request timeout.
     let http_client = Client::builder()
         .user_agent("KoboWeatherDashboard/1.0")
         .timeout(Duration::from_secs(30))
         .build()
-        .map_err(|err| format!("建立 HTTP 客戶端失敗: {err}"))?;
+        .map_err(|err| format!("Failed to build HTTP client: {err}"))?;
 
-    // 確保輸出 JSON 與 PNG 的目標目錄存在。
+    // Ensure output directories for JSON and PNG assets exist.
     let data_dir = Path::new("docs/data");
     let assets_dir = Path::new("docs/assets");
-    fs::create_dir_all(data_dir).map_err(|err| format!("建立 docs/data 目錄失敗: {err}"))?;
-    fs::create_dir_all(assets_dir).map_err(|err| format!("建立 docs/assets 目錄失敗: {err}"))?;
+    fs::create_dir_all(data_dir).map_err(|err| format!("Failed to create docs/data: {err}"))?;
+    fs::create_dir_all(assets_dir)
+        .map_err(|err| format!("Failed to create docs/assets: {err}"))?;
 
-    // 取得台灣標準時間（UTC+8）作為更新時間戳記。
+    // Format current timestamp in Asia/Taipei (UTC+8).
     let taipei_offset = FixedOffset::east_opt(8 * 3600)
-        .ok_or_else(|| "無法建立 UTC+8 時區偏移".to_string())?;
+        .ok_or_else(|| "Failed to create UTC+8 offset".to_string())?;
     let updated_timestamp = Utc::now()
         .with_timezone(&taipei_offset)
         .format("%Y-%m-%d %H:%M")
         .to_string();
 
-    // 先向 Open-Meteo 取得完整七日預報與日出日沒作為基礎資料。
+    // Fetch base 7-day forecast and sunrise/sunset from Open-Meteo.
     let mut cities_map = Map::new();
     for district in TARGET_DISTRICTS {
         match fetch_open_meteo_forecast(&http_client, district.latitude, district.longitude) {
             Ok(forecast_value) => {
                 cities_map.insert(district.key.to_string(), forecast_value);
-                println!("已取得 Open-Meteo 基礎資料：{}", district.key);
+                println!("Fetched Open-Meteo base data for {}", district.key);
             }
-            Err(err) => eprintln!("取得 Open-Meteo 資料失敗 ({}): {}", district.key, err),
+            Err(err) => eprintln!("Failed Open-Meteo for {}: {}", district.key, err),
         }
     }
 
-    // 若環境變數有設定 CWA_API_KEY，則以中央氣象署實測與預報資料覆寫提升準確度。
+    // Overlay official CWA observations and weekly forecasts when CWA_API_KEY is configured.
     let cwa_api_key = env::var("CWA_API_KEY").unwrap_or_default();
     let trimmed_cwa_key = cwa_api_key.trim();
     if !trimmed_cwa_key.is_empty() {
         if let Err(err) = apply_cwa_observation(&http_client, trimmed_cwa_key, &mut cities_map) {
-            eprintln!("氣象署即時觀測更新失敗（保留基礎資料）: {err}");
+            eprintln!("CWA observation update failed (using base data): {err}");
         }
         if let Err(err) = apply_cwa_weekly_forecast(&http_client, trimmed_cwa_key, &mut cities_map)
         {
-            eprintln!("氣象署一週預報更新失敗（保留基礎資料）: {err}");
+            eprintln!("CWA weekly forecast update failed (using base data): {err}");
         }
     } else {
-        println!("未設定 CWA_API_KEY，僅使用 Open-Meteo 資料。");
+        println!("CWA_API_KEY not set; using Open-Meteo data.");
     }
 
-    // 將整合後的天氣資料寫入 docs/data/weather.json 供網頁端讀取。
+    // Serialize combined weather data to docs/data/weather.json.
     let output_payload = json!({
         "updated_at": updated_timestamp,
         "cities": Value::Object(cities_map),
     });
     let weather_json_path = data_dir.join("weather.json");
     let serialized_json = serde_json::to_string_pretty(&output_payload)
-        .map_err(|err| format!("序列化 weather.json 失敗: {err}"))?;
+        .map_err(|err| format!("Failed to serialize weather.json: {err}"))?;
     fs::write(&weather_json_path, serialized_json)
-        .map_err(|err| format!("寫入 weather.json 失敗: {err}"))?;
+        .map_err(|err| format!("Failed to write weather.json: {err}"))?;
 
-    // 依序為每個目標行政區繪製 Kobo 1072x1448 看板圖片。
+    // Render 1072x1448 Kobo dashboard PNG for each target district.
     for district in TARGET_DISTRICTS {
         if let Some(city_value) = output_payload["cities"].get(district.key) {
             let output_image_path = assets_dir.join(format!("kobo-{}.png", district.key));
@@ -522,8 +534,8 @@ fn run() -> Result<(), String> {
                 city_value,
                 &output_image_path,
             ) {
-                Ok(()) => println!("已產出 Kobo 看板圖：{}", output_image_path.display()),
-                Err(err) => eprintln!("產出 Kobo 看板圖失敗 ({}): {err}", district.key),
+                Ok(()) => println!("Rendered Kobo dashboard: {}", output_image_path.display()),
+                Err(err) => eprintln!("Failed to render Kobo dashboard ({}): {err}", district.key),
             }
         }
     }
@@ -531,11 +543,11 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
-/// 程式進入點：呼叫 `run()` 並在發生致命錯誤時以非零狀態碼結束。
+/// Entry point: delegates to `run()` and exits non-zero on fatal error.
 fn main() {
-    // 避免在正式流程使用 panic/unwrap，統一回報錯誤訊息後結束。
+    // Avoid panics/unwraps in production; report errors to stderr and exit cleanly.
     if let Err(err) = run() {
-        eprintln!("執行失敗：{err}");
+        eprintln!("Execution failed: {err}");
         std::process::exit(1);
     }
 }
