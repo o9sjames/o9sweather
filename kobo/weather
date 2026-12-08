@@ -7,3 +7,6 @@ menu_item :reader :大園天氣(瀏覽) :nickel_browser :modal:https://o9sjames.
 # 2. 一鍵更新「鎖定／休眠畫面」圖片（使用 Kobo 內建 wget 下載到 .kobo/screensaver/weather.png）
 menu_item :main   :更新鎖定圖(大園) :cmd_output :5000 :mkdir -p /mnt/onboard/.kobo/screensaver && wget -q -O /mnt/onboard/.kobo/screensaver/weather.png https://o9sjames.github.io/o9sweather/assets/kobo-dayuan.png && echo "更新成功！" || echo "更新失敗，請確認已連上 Wi-Fi"
 menu_item :reader :更新鎖定圖(大園) :cmd_output :5000 :mkdir -p /mnt/onboard/.kobo/screensaver && wget -q -O /mnt/onboard/.kobo/screensaver/weather.png https://o9sjames.github.io/o9sweather/assets/kobo-dayuan.png && echo "更新成功！" || echo "更新失敗，請確認已連上 Wi-Fi"
+
+# 3. 啟動「自動定時喚醒看板」（每 30 分鐘醒來更新一次；需已安裝 KOReader 或放置 fbink，並複製 dashboard_loop.sh）
+menu_item :main   :啟動自動看板(30分) :cmd_spawn :quiet :/bin/sh /mnt/onboard/.adds/weather/dashboard_loop.sh
