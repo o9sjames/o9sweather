@@ -79,6 +79,7 @@ local O9sWeather = WidgetContainer:extend{
     is_active = false,
     dashboard_widget = nil,
     saved_screensaver_type = nil,
+    saved_screensaver_show_message = nil,
     wakeup_callback = nil,
 }
 
@@ -203,9 +204,11 @@ function O9sWeather:startDashboard()
     end
     self.is_active = true
 
-    -- Temporarily disable KOReader screensaver so weather dashboard stays visible while suspended.
+    -- Temporarily disable KOReader screensaver and its "Sleeping" banner while in dashboard mode.
     self.saved_screensaver_type = G_reader_settings:readSetting("screensaver_type")
+    self.saved_screensaver_show_message = G_reader_settings:readSetting("screensaver_show_message")
     G_reader_settings:saveSetting("screensaver_type", "disable")
+    G_reader_settings:makeFalse("screensaver_show_message")
 
     self.dashboard_widget = WeatherDashboardWidget:new{
         on_exit = function()
@@ -231,6 +234,10 @@ function O9sWeather:stopDashboard()
     if self.saved_screensaver_type ~= nil then
         G_reader_settings:saveSetting("screensaver_type", self.saved_screensaver_type)
         self.saved_screensaver_type = nil
+    end
+    if self.saved_screensaver_show_message ~= nil then
+        G_reader_settings:saveSetting("screensaver_show_message", self.saved_screensaver_show_message)
+        self.saved_screensaver_show_message = nil
     end
     if self.dashboard_widget then
         UIManager:close(self.dashboard_widget)
