@@ -214,11 +214,15 @@
     }
 
     .sun-pill {
-      display: inline-flex;
+      display: grid;
+      grid-template-columns: 1fr 2px 1fr;
       align-items: center;
+      justify-items: center;
+      width: 100%;
+      max-width: 184px;
       border: 2px solid var(--text);
       border-radius: 999px;
-      padding: 4px 14px;
+      padding: 4px 10px;
       margin-top: 6px;
       font-size: 16px;
       font-weight: 800;
@@ -230,13 +234,14 @@
       width: 2px;
       height: 16px;
       background: var(--text);
-      margin: 0 10px;
     }
 
     .sun-labels {
-      display: flex;
-      justify-content: space-around;
-      width: 150px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      justify-items: center;
+      width: 100%;
+      max-width: 184px;
       font-size: 11px;
       color: var(--muted);
       margin-top: 4px;

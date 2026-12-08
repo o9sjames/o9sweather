@@ -6,8 +6,8 @@ use ab_glyph::{FontVec, PxScale};
 use chrono::{Datelike, NaiveDate, Weekday};
 use image::{Rgb, RgbImage};
 use imageproc::drawing::{
-    draw_filled_circle_mut, draw_filled_rect_mut, draw_hollow_circle_mut, draw_hollow_rect_mut,
-    draw_line_segment_mut, draw_polygon_mut, draw_text_mut,
+    draw_filled_circle_mut, draw_filled_rect_mut, draw_hollow_rect_mut, draw_line_segment_mut,
+    draw_polygon_mut, draw_text_mut, text_size,
 };
 use imageproc::point::Point;
 use imageproc::rect::Rect;
@@ -156,6 +156,22 @@ fn draw_wind_arrow(
     draw_polygon_mut(canvas, &arrow_polygon, arrow_color);
 }
 
+/// 以指定水平中心座標置中繪製文字。
+fn draw_centered_text(
+    canvas: &mut RgbImage,
+    color: Rgb<u8>,
+    center_x: i32,
+    top_y: i32,
+    scale: PxScale,
+    font: &FontVec,
+    text: &str,
+) {
+    // 透過 text_size 計算實際像素寬度，確保文字精確置中。
+    let (text_width, _) = text_size(scale, font, text);
+    let left_x = center_x - (text_width as i32) / 2;
+    draw_text_mut(canvas, color, left_x, top_y, scale, font, text);
+}
+
 /// 繪製仿 Garmin Instinct 手錶風格的日出／日沒弧形地平線、太陽雲朵與時間膠囊條。
 fn draw_garmin_sun_widget(
     canvas: &mut RgbImage,
@@ -231,7 +247,6 @@ fn draw_garmin_sun_widget(
         Rect::at(center_x - 38, cloud_base_y).of_size(96, 24),
         COLOR_WHITE,
     );
-    draw_hollow_circle_mut(canvas, (center_x - 18, cloud_base_y - 4), 24, COLOR_BLACK);
 
     // 4. 在弧線下方繪製置中分隔的日出／日沒黑框膠囊條。
     let pill_width = 336u32;
@@ -255,38 +270,41 @@ fn draw_garmin_sun_widget(
         COLOR_BLACK,
     );
 
-    // 填入日出與日沒時間，並在膠囊下方加上中文標示。
-    draw_text_mut(
+    // 計算膠囊左右兩半部的中心 X 座標，讓日出／日沒時間與中文標籤精確置中。
+    let left_half_center_x = pill_x + (pill_width as i32) / 4;
+    let right_half_center_x = center_x + (pill_width as i32) / 4;
+
+    draw_centered_text(
         canvas,
         COLOR_ORANGE,
-        pill_x + 18,
-        pill_y + 15,
+        left_half_center_x,
+        pill_y + 14,
         PxScale::from(50.0),
         font,
         sunrise_text,
     );
-    draw_text_mut(
+    draw_centered_text(
         canvas,
         COLOR_RED,
-        center_x + 18,
-        pill_y + 15,
+        right_half_center_x,
+        pill_y + 14,
         PxScale::from(50.0),
         font,
         sunset_text,
     );
-    draw_text_mut(
+    draw_centered_text(
         canvas,
         COLOR_DARK_GRAY,
-        pill_x + 48,
+        left_half_center_x,
         pill_y + 88,
         PxScale::from(34.0),
         font,
         "日出",
     );
-    draw_text_mut(
+    draw_centered_text(
         canvas,
         COLOR_DARK_GRAY,
-        center_x + 52,
+        right_half_center_x,
         pill_y + 88,
         PxScale::from(34.0),
         font,
@@ -346,24 +364,26 @@ pub fn render_kobo_dashboard(
     let outer_margin = 16i32;
     let inner_width = CANVAS_WIDTH - (outer_margin as u32) * 2;
 
-    // 1. 繪製頂部資訊卡（桃園大園名稱、更新時間、即時溫度與風場）。
-    draw_border_box(&mut canvas, outer_margin, 16, inner_width, 404);
+    // 1. 繪製頂部資訊卡（桃園大園名稱放大 200%、更新時間、即時溫度與風場）。
+    draw_border_box(&mut canvas, outer_margin, 16, inner_width, 416);
+    let title_text = format!("桃園 {district_name}");
+    let title_scale = PxScale::from(128.0);
     draw_text_mut(
         &mut canvas,
         COLOR_BLACK,
-        outer_margin + 20,
-        30,
-        PxScale::from(68.0),
+        outer_margin + 18,
+        22,
+        title_scale,
         &font,
-        &format!("桃園 {district_name}"),
+        &title_text,
     );
     let short_updated_at = updated_at.get(5..).unwrap_or(updated_at);
     draw_text_mut(
         &mut canvas,
         COLOR_DARK_GRAY,
-        outer_margin + 24,
-        106,
-        PxScale::from(34.0),
+        outer_margin + 22,
+        154,
+        PxScale::from(32.0),
         &font,
         &format!("更新 {short_updated_at}"),
     );
@@ -405,34 +425,34 @@ pub fn render_kobo_dashboard(
     draw_text_mut(
         &mut canvas,
         COLOR_BLACK,
-        outer_margin + 18,
-        148,
-        PxScale::from(166.0),
+        outer_margin + 16,
+        192,
+        PxScale::from(148.0),
         &font,
         &format!("{current_temp}°"),
     );
     draw_text_mut(
         &mut canvas,
         current_cond_color,
-        outer_margin + 290,
-        166,
-        PxScale::from(58.0),
+        outer_margin + 276,
+        204,
+        PxScale::from(54.0),
         &font,
         current_cond_text,
     );
     draw_text_mut(
         &mut canvas,
         COLOR_BLACK,
-        outer_margin + 290,
-        236,
-        PxScale::from(38.0),
+        outer_margin + 276,
+        270,
+        PxScale::from(36.0),
         &font,
         &format!("體感{apparent_temp}° 濕度{humidity_percent}%"),
     );
     draw_wind_arrow(
         &mut canvas,
         outer_margin + 44,
-        360,
+        378,
         wind_direction_deg,
         22.0,
         COLOR_BLUE,
@@ -441,8 +461,8 @@ pub fn render_kobo_dashboard(
         &mut canvas,
         COLOR_BLUE,
         outer_margin + 80,
-        336,
-        PxScale::from(48.0),
+        354,
+        PxScale::from(46.0),
         &font,
         &format!(
             "{}風 {} km/h",
@@ -454,14 +474,14 @@ pub fn render_kobo_dashboard(
     // 繪製右側垂直分隔線與 Garmin 風格日出／日沒元件。
     draw_filled_rect_mut(
         &mut canvas,
-        Rect::at(676, 36).of_size(3, 364),
+        Rect::at(676, 36).of_size(3, 376),
         COLOR_LIGHT_GRAY,
     );
-    draw_garmin_sun_widget(&mut canvas, 864, 168, &font, sunrise_time, sunset_time);
+    draw_garmin_sun_widget(&mut canvas, 864, 174, &font, sunrise_time, sunset_time);
 
     // 2. 繪製未來七天預報卡片外框與標題列。
-    let forecast_card_y = 436i32;
-    let forecast_card_height = 996u32;
+    let forecast_card_y = 448i32;
+    let forecast_card_height = 984u32;
     draw_border_box(
         &mut canvas,
         outer_margin,
@@ -535,9 +555,9 @@ pub fn render_kobo_dashboard(
     }
     let temp_span = (global_max_temp - global_min_temp).max(1.0);
 
-    // 逐列繪製未來七天預報列（每列高度 128px）。
+    // 逐列繪製未來七天預報列（每列高度 126px）。
     let row_start_y = forecast_card_y + 88;
-    let row_height = 128i32;
+    let row_height = 126i32;
 
     for (day_index, date_value) in date_list.iter().take(7).enumerate() {
         let row_y = row_start_y + (day_index as i32) * row_height;
