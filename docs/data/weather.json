@@ -6,7 +6,7 @@
         "interval": 900,
         "relative_humidity_2m": 88.0,
         "temperature_2m": 25.9,
-        "time": "2026-12-08T22:45",
+        "time": "2026-12-08T23:00",
         "weather_code": 2,
         "wind_direction_10m": 350.0,
         "wind_speed_10m": 5.8
@@ -27,9 +27,9 @@
           80.0,
           90.0,
           70.0,
-          31,
-          16,
-          93
+          34,
+          27,
+          96
         ],
         "sunrise": [
           "2026-12-08T06:27",
@@ -116,7 +116,7 @@
         "wind_speed_10m_max": "km/h"
       },
       "elevation": 24.0,
-      "generationtime_ms": 0.7728338241577148,
+      "generationtime_ms": 0.43141841888427734,
       "latitude": 25.06151,
       "longitude": 121.228455,
       "timezone": "Asia/Taipei",
@@ -124,5 +124,5 @@
       "utc_offset_seconds": 28800
     }
   },
-  "updated_at": "2026-12-08 22:52"
+  "updated_at": "2026-12-08 23:13"
 }
