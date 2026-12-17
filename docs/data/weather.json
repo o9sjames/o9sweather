@@ -2,14 +2,14 @@
   "cities": {
     "dayuan": {
       "current": {
-        "apparent_temperature": 20.9,
+        "apparent_temperature": 18.6,
         "interval": 900,
-        "relative_humidity_2m": 82.0,
-        "temperature_2m": 21.0,
-        "time": "2026-12-17T10:00",
+        "relative_humidity_2m": 90.0,
+        "temperature_2m": 19.5,
+        "time": "2026-12-17T16:30",
         "weather_code": 51,
-        "wind_direction_10m": 60.0,
-        "wind_speed_10m": 18.7
+        "wind_direction_10m": 70.0,
+        "wind_speed_10m": 15.8
       },
       "current_units": {
         "apparent_temperature": "°C",
@@ -23,11 +23,11 @@
       },
       "daily": {
         "precipitation_probability_max": [
-          40.0,
-          30.0,
-          90.0,
-          100,
-          10,
+          50.0,
+          50.0,
+          100.0,
+          100.0,
+          8,
           2,
           4
         ],
@@ -50,13 +50,13 @@
           "2026-12-23T17:11"
         ],
         "temperature_2m_max": [
-          22.0,
+          20.0,
           24.0,
           23.0,
           16.0,
           15.0,
           21.0,
-          23.0
+          24.0
         ],
         "temperature_2m_min": [
           20.0,
@@ -77,9 +77,9 @@
           "2026-12-23"
         ],
         "weather_code": [
+          80,
+          53,
           95,
-          81,
-          81,
           81,
           51,
           2,
@@ -95,7 +95,7 @@
           45.0
         ],
         "wind_speed_10m_max": [
-          25.2,
+          21.6,
           21.6,
           25.2,
           36.0,
@@ -116,7 +116,7 @@
         "wind_speed_10m_max": "km/h"
       },
       "elevation": 24.0,
-      "generationtime_ms": 0.5125999450683594,
+      "generationtime_ms": 0.2849102020263672,
       "latitude": 25.06151,
       "longitude": 121.228455,
       "timezone": "Asia/Taipei",
@@ -124,5 +124,5 @@
       "utc_offset_seconds": 28800
     }
   },
-  "updated_at": "2026-12-17 10:04"
+  "updated_at": "2026-12-17 16:44"
 }
