@@ -2,14 +2,14 @@
   "cities": {
     "dayuan": {
       "current": {
-        "apparent_temperature": 15.8,
+        "apparent_temperature": 20.4,
         "interval": 900,
-        "relative_humidity_2m": 78.0,
-        "temperature_2m": 17.3,
-        "time": "2026-12-22T08:45",
+        "relative_humidity_2m": 66.0,
+        "temperature_2m": 23.2,
+        "time": "2026-12-22T15:15",
         "weather_code": 0,
-        "wind_direction_10m": 60.0,
-        "wind_speed_10m": 3.2
+        "wind_direction_10m": 50.0,
+        "wind_speed_10m": 16.2
       },
       "current_units": {
         "apparent_temperature": "°C",
@@ -26,9 +26,9 @@
           20.0,
           20.0,
           20.0,
-          98,
-          98,
-          2,
+          96,
+          83,
+          4,
           1
         ],
         "sunrise": [
@@ -50,21 +50,21 @@
           "2026-12-28T17:14"
         ],
         "temperature_2m_max": [
-          23.0,
+          24.0,
           25.0,
           24.0,
-          21.0,
+          19.0,
           13.0,
-          15.0,
-          20.0
+          13.0,
+          19.0
         ],
         "temperature_2m_min": [
-          14.0,
-          17.0,
+          16.0,
+          16.0,
           18.0,
           12.0,
-          12.0,
-          12.0,
+          11.0,
+          11.0,
           13.0
         ],
         "time": [
@@ -78,30 +78,30 @@
         ],
         "weather_code": [
           2,
-          0,
           3,
-          80,
+          3,
+          61,
           53,
           2,
           2
         ],
         "wind_direction_10m_dominant": [
           90.0,
-          45.0,
-          45.0,
-          45.0,
-          45.0,
           90.0,
+          45.0,
+          45.0,
+          45.0,
+          45.0,
           135.0
         ],
         "wind_speed_10m_max": [
-          14.4,
-          14.4,
-          21.6,
+          10.8,
           21.6,
           25.2,
+          32.4,
+          25.2,
           21.6,
-          10.8
+          18.0
         ]
       },
       "daily_units": {
@@ -116,7 +116,7 @@
         "wind_speed_10m_max": "km/h"
       },
       "elevation": 24.0,
-      "generationtime_ms": 0.6706714630126953,
+      "generationtime_ms": 0.3548860549926758,
       "latitude": 25.06151,
       "longitude": 121.228455,
       "timezone": "Asia/Taipei",
@@ -124,5 +124,5 @@
       "utc_offset_seconds": 28800
     }
   },
-  "updated_at": "2026-12-22 08:57"
+  "updated_at": "2026-12-22 15:24"
 }
